@@ -1,0 +1,22 @@
+package com.example.teasteassement.feature.chat.domain.repository
+
+import com.example.teasteassement.feature.chat.domain.model.ChatMessage
+import com.example.teasteassement.feature.chat.domain.model.RestaurantCardInfo
+import com.example.teasteassement.feature.profile.domain.model.TasteProfile
+import kotlinx.coroutines.flow.Flow
+
+interface ChatRepository {
+    /** Full conversation history, oldest first. */
+    fun observeChatHistory(): Flow<List<ChatMessage>>
+
+    /**
+     * Persists the user's [text], asks the AI for a reply personalised by [profile],
+     * persists the reply and returns it. Failures are returned as [com.example.teasteassement.feature.chat.domain.model.ChatError].
+     */
+    suspend fun sendMessage(text: String, profile: TasteProfile): Result<ChatMessage>
+
+    /** The [index]-th restaurant of message [messageId]; emits `null` if it no longer exists. */
+    fun observeRestaurant(messageId: Long, index: Int): Flow<RestaurantCardInfo?>
+
+    suspend fun clearHistory()
+}

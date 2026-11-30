@@ -1,0 +1,332 @@
+package com.example.teasteassement.feature.chat.presentation.detail
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedCard
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.teasteassement.core.designsystem.AppIcons
+import com.example.teasteassement.core.designsystem.AppTheme
+import com.example.teasteassement.core.designsystem.CuisinePlaceholder
+import com.example.teasteassement.core.designsystem.RestaurantImage
+import com.example.teasteassement.core.platform.MapNavigator
+import com.example.teasteassement.core.presentation.ObserveAsEffects
+import com.example.teasteassement.feature.chat.presentation.components.AddressRow
+import com.example.teasteassement.feature.chat.presentation.components.DishChips
+import com.example.teasteassement.feature.chat.presentation.components.InfoBox
+import com.example.teasteassement.feature.chat.presentation.components.RatingBadge
+import org.koin.compose.koinInject
+import org.koin.compose.viewmodel.koinViewModel
+import org.koin.core.parameter.parametersOf
+
+@Composable
+fun RestaurantDetailRoute(
+    messageId: Long,
+    index: Int,
+    onBack: () -> Unit,
+    viewModel: RestaurantDetailViewModel = koinViewModel(key = "restaurant-$messageId-$index") {
+        parametersOf(messageId, index)
+    },
+    mapNavigator: MapNavigator = koinInject(),
+) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    ObserveAsEffects(viewModel.effects) { effect ->
+        val opened = when (effect) {
+            RestaurantDetailUiEffect.NavigateBack -> { onBack(); true }
+            is RestaurantDetailUiEffect.OpenMap -> mapNavigator.openRestaurant(effect.name, effect.location)
+            is RestaurantDetailUiEffect.StartNavigation ->
+                mapNavigator.navigateTo(effect.name, effect.latitude, effect.longitude)
+        }
+        if (!opened) snackbarHostState.showSnackbar("搵唔到可以開地圖嘅 App 😢")
+    }
+
+    RestaurantDetailScreen(state = state, onEvent = viewModel::onEvent, snackbarHostState = snackbarHostState)
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun RestaurantDetailScreen(
+    state: RestaurantDetailUiState,
+    onEvent: (RestaurantDetailUiEvent) -> Unit,
+    snackbarHostState: SnackbarHostState,
+    modifier: Modifier = Modifier,
+) {
+    val title = (state as? RestaurantDetailUiState.Content)?.restaurant?.name ?: "餐廳詳情"
+    Scaffold(
+        modifier = modifier,
+        snackbarHost = { SnackbarHost(snackbarHostState) },
+        topBar = {
+            TopAppBar(
+                title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                navigationIcon = {
+                    IconButton(onClick = { onEvent(RestaurantDetailUiEvent.BackClicked) }) {
+                        Icon(AppIcons.ArrowBack, contentDescription = "返回")
+                    }
+                },
+            )
+        },
+    ) { padding ->
+        Box(Modifier.fillMaxSize().padding(padding)) {
+            when (state) {
+                RestaurantDetailUiState.Loading -> CircularProgressIndicator(Modifier.align(Alignment.Center))
+                RestaurantDetailUiState.NotFound -> Text(
+                    "搵唔到呢間餐廳嘅資料，可能對話已經清除咗。",
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.align(Alignment.Center).padding(32.dp),
+                )
+                is RestaurantDetailUiState.Content -> DetailContent(state.restaurant, onEvent)
+            }
+        }
+    }
+}
+
+@Composable
+private fun DetailContent(restaurant: RestaurantDetailUi, onEvent: (RestaurantDetailUiEvent) -> Unit) {
+    LazyColumn(
+        contentPadding = PaddingValues(bottom = 32.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp),
+        modifier = Modifier.fillMaxSize(),
+    ) {
+        item(key = "map") { MapSection(restaurant) }
+        item(key = "header") { HeaderSection(restaurant, onEvent) }
+        if (restaurant.signatureDishes.isNotEmpty()) {
+            item(key = "dishes") {
+                Section("招牌菜") { DishChips(restaurant.signatureDishes) }
+            }
+        }
+        restaurant.reason?.let { reason ->
+            item(key = "reason") { Section(null) { InfoBox("💡 點解啱你", reason, highlight = true) } }
+        }
+        item(key = "reviews") { ReviewsSection(restaurant) }
+        item(key = "photos") { PhotoSection(restaurant) }
+        item(key = "footer") { Footer(restaurant) }
+    }
+}
+
+@Composable
+private fun MapSection(restaurant: RestaurantDetailUi) {
+    val mapModifier = Modifier.fillMaxWidth().height(240.dp)
+    if (restaurant.latitude != null && restaurant.longitude != null) {
+        RestaurantMapView(
+            latitude = restaurant.latitude,
+            longitude = restaurant.longitude,
+            restaurantName = restaurant.name,
+            address = restaurant.address ?: restaurant.district,
+            modifier = mapModifier,
+        )
+    } else {
+        MapUnavailablePlaceholder(
+            message = "未能喺地圖上核實呢個地址，\n可以撳下面「喺地圖搵」自己確認下。",
+            modifier = mapModifier,
+        )
+    }
+}
+
+@Composable
+private fun HeaderSection(restaurant: RestaurantDetailUi, onEvent: (RestaurantDetailUiEvent) -> Unit) {
+    Column(
+        modifier = Modifier.padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(verticalAlignment = Alignment.Top) {
+            Text(
+                restaurant.name,
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.weight(1f),
+            )
+            restaurant.ratingLabel?.let { RatingBadge(it) }
+        }
+        Text(
+            listOfNotNull(restaurant.cuisine, restaurant.district, restaurant.ratingSource).joinToString(" · "),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        val price = listOfNotNull(
+            restaurant.priceRange?.let { "每位 $it" },
+            restaurant.googlePriceLabel?.let { "Google 價位 $it" },
+        )
+        if (price.isNotEmpty()) {
+            Text("💵 " + price.joinToString(" · "), style = MaterialTheme.typography.bodyMedium)
+        }
+        restaurant.address?.let {
+            AddressRow(it, restaurant.isAddressVerified, onClick = { onEvent(RestaurantDetailUiEvent.OpenInMapsClicked) })
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
+            Button(onClick = { onEvent(RestaurantDetailUiEvent.NavigateClicked) }, modifier = Modifier.weight(1f)) {
+                Icon(AppIcons.Place, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("喺 Google Maps 導航")
+            }
+            OutlinedButton(onClick = { onEvent(RestaurantDetailUiEvent.OpenInMapsClicked) }) {
+                Text("喺地圖搵")
+            }
+        }
+    }
+}
+
+@Composable
+private fun ReviewsSection(restaurant: RestaurantDetailUi) {
+    if (restaurant.reviewSummary == null && restaurant.reviews.isEmpty()) return
+    Section("食客評價") {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            restaurant.reviewSummary?.let { InfoBox("💬 AI 整理：食客最鍾意", it, highlight = false) }
+            restaurant.reviews.forEach { ReviewCard(it) }
+        }
+    }
+}
+
+@Composable
+private fun ReviewCard(review: ReviewUi) {
+    OutlinedCard(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(review.author, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
+                review.relativeTime?.let {
+                    Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            review.stars?.let { Text(it, color = MaterialTheme.colorScheme.tertiary, fontSize = 13.sp) }
+            Text(review.text, style = MaterialTheme.typography.bodyMedium, maxLines = 6, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+@Composable
+private fun PhotoSection(restaurant: RestaurantDetailUi) {
+    Section("相片") {
+        if (restaurant.photoUrls.isEmpty()) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                CuisinePlaceholder(
+                    cuisine = restaurant.cuisine,
+                    emojiSize = 48.sp,
+                    modifier = Modifier.fillMaxWidth().height(140.dp).clip(RoundedCornerShape(16.dp)),
+                )
+                Text(
+                    "暫時未有真實相片（喺 local.properties 加入 MAPS_API_KEY 就會顯示 Google 相片）",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        } else {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                items(restaurant.photoUrls, key = { it }) { url ->
+                    RestaurantImage(
+                        url = url,
+                        cuisine = restaurant.cuisine,
+                        contentDescription = "${restaurant.name} 相片",
+                        modifier = Modifier.size(width = 220.dp, height = 160.dp).clip(RoundedCornerShape(16.dp)),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Footer(restaurant: RestaurantDetailUi) {
+    Column(
+        modifier = Modifier.padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        if (restaurant.hasGoogleData) {
+            Text(
+                "相片、評分同評價資料來自 Google",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Text(
+            if (restaurant.isAddressVerified) {
+                "地址已經用地圖核實 ✓ 其他資料由 AI 推介，出發前記得再確認營業時間。"
+            } else {
+                "⚠️ 地址未能核實，資料由 AI 推介，出發前請再確認。"
+            },
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun Section(title: String?, content: @Composable () -> Unit) {
+    Column(
+        modifier = Modifier.padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        title?.let { Text(it, style = MaterialTheme.typography.titleMedium) }
+        content()
+    }
+}
+
+@Preview
+@Composable
+private fun RestaurantDetailPreview() {
+    AppTheme {
+        RestaurantDetailScreen(
+            state = RestaurantDetailUiState.Content(
+                RestaurantDetailUi(
+                    name = "Sample Ramen House",
+                    cuisine = "拉麵",
+                    district = "Coquitlam",
+                    address = "123 Sample St, Coquitlam, BC",
+                    isAddressVerified = true,
+                    latitude = null,
+                    longitude = null,
+                    priceRange = "$18–$28 CAD",
+                    googlePriceLabel = "$$",
+                    ratingLabel = "★ 4.4",
+                    ratingSource = "AI 估計",
+                    signatureDishes = listOf("豚骨拉麵", "炸雞", "溏心蛋"),
+                    reviewSummary = "湯底濃郁、份量足，凍天食一流。",
+                    reason = "你今日好攰，熱辣辣湯麵最暖胃，又唔會太貴。",
+                    photoUrls = emptyList(),
+                    reviews = listOf(ReviewUi("Alex", "★★★★★", "Great broth!", "1 個月前")),
+                    mapsLocation = "123 Sample St, Coquitlam, BC",
+                    hasGoogleData = false,
+                ),
+            ),
+            onEvent = {},
+            snackbarHostState = remember { SnackbarHostState() },
+        )
+    }
+}

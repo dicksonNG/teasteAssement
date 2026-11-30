@@ -1,0 +1,180 @@
+package com.example.teasteassement.feature.chat.data.repository
+
+import com.example.teasteassement.core.common.suspendRunCatching
+import com.example.teasteassement.feature.chat.data.local.ChatMessageDao
+import com.example.teasteassement.feature.chat.data.local.ChatMessageEntity
+import com.example.teasteassement.feature.chat.data.local.restaurantsToDomain
+import com.example.teasteassement.feature.chat.data.local.toDomain
+import com.example.teasteassement.feature.chat.data.local.toEntity
+import com.example.teasteassement.feature.chat.data.remote.GeminiApi
+import com.example.teasteassement.feature.chat.data.remote.GeminiPromptFactory
+import com.example.teasteassement.feature.chat.data.remote.GeminiResponseSchema
+import com.example.teasteassement.feature.chat.data.remote.dto.AssistantReplyDto
+import com.example.teasteassement.feature.chat.data.remote.dto.ContentDto
+import com.example.teasteassement.feature.chat.data.remote.dto.GenerateContentRequest
+import com.example.teasteassement.feature.chat.data.remote.dto.GenerateContentResponse
+import com.example.teasteassement.feature.chat.data.remote.dto.GenerationConfigDto
+import com.example.teasteassement.feature.chat.data.remote.dto.PartDto
+import com.example.teasteassement.feature.chat.data.remote.dto.RestaurantSuggestionDto
+import com.example.teasteassement.feature.chat.data.remote.mock.MockAssistantReplies
+import com.example.teasteassement.feature.chat.domain.model.ChatError
+import com.example.teasteassement.feature.chat.domain.model.ChatMessage
+import com.example.teasteassement.feature.chat.domain.model.MessageAuthor
+import com.example.teasteassement.feature.chat.domain.model.RestaurantCardInfo
+import com.example.teasteassement.feature.chat.domain.repository.ChatRepository
+import com.example.teasteassement.feature.chat.domain.repository.RestaurantEnricher
+import com.example.teasteassement.feature.profile.domain.model.TasteProfile
+import io.ktor.client.plugins.HttpRequestTimeoutException
+import io.ktor.client.plugins.ResponseException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.Json
+import kotlin.coroutines.cancellation.CancellationException
+import kotlin.time.Clock
+
+class ChatRepositoryImpl(
+    private val dao: ChatMessageDao,
+    private val geminiApi: GeminiApi,
+    private val restaurantEnricher: RestaurantEnricher,
+    private val json: Json,
+    private val clock: Clock,
+    private val ioDispatcher: CoroutineDispatcher,
+    /** Non-null only in debug builds: sample replies when Gemini is busy/unreachable. */
+    private val mockReplies: MockAssistantReplies? = null,
+) : ChatRepository {
+
+    override fun observeChatHistory(): Flow<List<ChatMessage>> =
+        dao.observeAll()
+            .map { entities -> entities.map { it.toDomain(json) } }
+            .flowOn(ioDispatcher)
+
+    override suspend fun sendMessage(text: String, profile: TasteProfile): Result<ChatMessage> =
+        withContext(ioDispatcher) {
+            if (!geminiApi.hasApiKey) return@withContext Result.failure(ChatError.MissingApiKey)
+
+            // Persist the user's message first so it shows immediately and survives failures.
+            dao.insert(newMessage(MessageAuthor.USER, text).toEntity(json))
+
+            suspendRunCatching {
+                val history = dao.getRecent(CONTEXT_WINDOW)
+                val reply = fetchReply(text, history, profile)
+                // Verify every suggestion in parallel before persisting (never throws).
+                val restaurants = coroutineScope {
+                    reply.restaurants
+                        .map { suggestion -> async { restaurantEnricher.enrich(suggestion.toDomain()) } }
+                        .awaitAll()
+                }
+                val assistant = newMessage(
+                    author = MessageAuthor.ASSISTANT,
+                    text = reply.reply,
+                    restaurants = restaurants,
+                )
+                val id = dao.insert(assistant.toEntity(json))
+                assistant.copy(id = id)
+            }.fold(
+                onSuccess = { Result.success(it) },
+                onFailure = {
+                    println("ChatRepository: sendMessage failed: $it")
+                    Result.failure(it.toChatError())
+                },
+            )
+        }
+
+    override fun observeRestaurant(messageId: Long, index: Int): Flow<RestaurantCardInfo?> =
+        dao.observeById(messageId)
+            .map { entity -> entity?.restaurantsToDomain(json)?.getOrNull(index) }
+            .flowOn(ioDispatcher)
+
+    override suspend fun clearHistory() = withContext(ioDispatcher) { dao.clearAll() }
+
+    private fun buildRequest(history: List<ChatMessageEntity>, profile: TasteProfile) =
+        GenerateContentRequest(
+            systemInstruction = ContentDto(parts = listOf(PartDto(GeminiPromptFactory.systemInstruction(profile)))),
+            contents = history.map { entity ->
+                ContentDto(
+                    role = if (entity.author == MessageAuthor.USER.name) ROLE_USER else ROLE_MODEL,
+                    parts = listOf(PartDto(entity.text)),
+                )
+            },
+            generationConfig = GenerationConfigDto(
+                responseMimeType = "application/json",
+                responseSchema = GeminiResponseSchema.assistantReply,
+                temperature = 0.7,
+            ),
+        )
+
+    private suspend fun fetchReply(
+        userText: String,
+        history: List<ChatMessageEntity>,
+        profile: TasteProfile,
+    ): AssistantReplyDto = try {
+        geminiApi.generateContent(buildRequest(history, profile)).parseReply()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        // Only capacity/connectivity failures fall back; config errors (bad key/model) still surface.
+        val mock = mockReplies?.takeIf { e.toChatError() is ChatError.Network } ?: throw e
+        println("ChatRepository: Gemini unavailable (${e::class.simpleName}); serving DEBUG mock reply")
+        mock.replyFor(userText)
+    }
+
+    private fun GenerateContentResponse.parseReply(): AssistantReplyDto {
+        promptFeedback?.blockReason?.let { throw ChatError.Blocked(it) }
+        val candidate = candidates.firstOrNull() ?: throw ChatError.InvalidResponse()
+        val raw = candidate.content?.parts.orEmpty().mapNotNull { it.text }.joinToString("")
+        if (raw.isBlank()) {
+            throw candidate.finishReason?.let { ChatError.Blocked(it) } ?: ChatError.InvalidResponse()
+        }
+        return json.decodeFromString(AssistantReplyDto.serializer(), raw)
+    }
+
+    private fun newMessage(
+        author: MessageAuthor,
+        text: String,
+        restaurants: List<RestaurantCardInfo> = emptyList(),
+    ) = ChatMessage(
+        id = 0,
+        author = author,
+        text = text,
+        restaurants = restaurants,
+        timestampMillis = clock.now().toEpochMilliseconds(),
+    )
+
+    private fun RestaurantSuggestionDto.toDomain() = RestaurantCardInfo(
+        name = name,
+        cuisine = cuisine,
+        district = district,
+        address = address,
+        priceRange = priceRange,
+        rating = rating,
+        signatureDishes = signatureDishes.map(String::trim).filter(String::isNotEmpty),
+        reviewSummary = reviewSummary,
+        reason = reason,
+    )
+
+    private fun Throwable.toChatError(): ChatError = when (this) {
+        is ChatError -> this
+        is SerializationException -> ChatError.InvalidResponse(this)
+        is ResponseException -> {
+            val status = response.status.value
+            // 429 and 5xx mean the service is overloaded; other 4xx are config problems.
+            if (status == 429 || status >= 500) ChatError.Network(this, isServerBusy = true)
+            else ChatError.Service(status, this)
+        }
+        is HttpRequestTimeoutException -> ChatError.Network(this, isServerBusy = true)
+        else -> ChatError.Network(this)
+    }
+
+    private companion object {
+        const val CONTEXT_WINDOW = 20
+        const val ROLE_USER = "user"
+        const val ROLE_MODEL = "model"
+    }
+}

@@ -1,0 +1,71 @@
+package com.example.teasteassement.feature.chat.data.local
+
+import com.example.teasteassement.feature.chat.domain.model.ChatMessage
+import com.example.teasteassement.feature.chat.domain.model.MessageAuthor
+import com.example.teasteassement.feature.chat.domain.model.PlaceReview
+import com.example.teasteassement.feature.chat.domain.model.RestaurantCardInfo
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.json.Json
+
+private val restaurantListSerializer = ListSerializer(RestaurantCardJson.serializer())
+
+internal fun ChatMessageEntity.toDomain(json: Json): ChatMessage = ChatMessage(
+    id = id,
+    author = MessageAuthor.entries.firstOrNull { it.name == author } ?: MessageAuthor.ASSISTANT,
+    text = text,
+    restaurants = restaurantsToDomain(json),
+    timestampMillis = timestampMillis,
+)
+
+internal fun ChatMessage.toEntity(json: Json): ChatMessageEntity = ChatMessageEntity(
+    id = id,
+    author = author.name,
+    text = text,
+    restaurantsJson = json.encodeToString(restaurantListSerializer, restaurants.map { it.toJson() }),
+    timestampMillis = timestampMillis,
+)
+
+internal fun ChatMessageEntity.restaurantsToDomain(json: Json): List<RestaurantCardInfo> =
+    runCatching { json.decodeFromString(restaurantListSerializer, restaurantsJson) }
+        .getOrDefault(emptyList())
+        .map { it.toDomain() }
+
+internal fun RestaurantCardJson.toDomain(): RestaurantCardInfo = RestaurantCardInfo(
+    name = name,
+    cuisine = cuisine,
+    district = district,
+    address = address,
+    priceRange = priceRange,
+    rating = rating,
+    signatureDishes = signatureDishes,
+    reviewSummary = reviewSummary,
+    reason = reason,
+    latitude = latitude,
+    longitude = longitude,
+    isAddressVerified = isAddressVerified,
+    photoUrls = photoUrls,
+    googleRating = googleRating,
+    googleRatingCount = googleRatingCount,
+    googlePriceLevel = googlePriceLevel,
+    reviews = reviews.map { PlaceReview(it.authorName, it.rating, it.text, it.relativeTime) },
+)
+
+internal fun RestaurantCardInfo.toJson(): RestaurantCardJson = RestaurantCardJson(
+    name = name,
+    cuisine = cuisine,
+    district = district,
+    address = address,
+    priceRange = priceRange,
+    rating = rating,
+    signatureDishes = signatureDishes,
+    reviewSummary = reviewSummary,
+    reason = reason,
+    latitude = latitude,
+    longitude = longitude,
+    isAddressVerified = isAddressVerified,
+    photoUrls = photoUrls,
+    googleRating = googleRating,
+    googleRatingCount = googleRatingCount,
+    googlePriceLevel = googlePriceLevel,
+    reviews = reviews.map { PlaceReviewJson(it.authorName, it.rating, it.text, it.relativeTime) },
+)

@@ -1,0 +1,52 @@
+package com.example.teasteassement.feature.chat.domain.model
+
+/**
+ * Domain-level failures surfaced by chat operations. Each carries a warm Hong Kong
+ * Cantonese [userMessage] that presentation can show directly.
+ */
+sealed class ChatError(
+    message: String,
+    cause: Throwable? = null,
+) : Exception(message, cause) {
+
+    abstract val userMessage: String
+
+    data object EmptyMessage : ChatError("Message is blank") {
+        override val userMessage = "打少少字先啦～"
+    }
+
+    data object MissingApiKey : ChatError("Gemini API key is not configured") {
+        override val userMessage =
+            "未設定 Gemini API Key 呀～請喺 local.properties 加返 GEMINI_API_KEY 再重新 build。"
+    }
+
+    /**
+     * Connectivity or capacity failure after all retries/fallbacks.
+     * [isServerBusy] is true for 503/429/5xx/timeouts (the AI service is overloaded).
+     */
+    class Network(
+        cause: Throwable,
+        val isServerBusy: Boolean = false,
+    ) : ChatError("Network request failed", cause) {
+        override val userMessage: String
+            get() = if (isServerBusy) {
+                "AI 伺服器暫時太繁忙，請過幾秒再試下！"
+            } else {
+                "網絡連線好似有啲問題，檢查下再試多次啦 🙏"
+            }
+    }
+
+    /** Non-retryable rejection from the AI service (e.g. 400/401/403/404: bad key or model). */
+    class Service(val statusCode: Int, cause: Throwable) : ChatError("AI service rejected request: $statusCode", cause) {
+        override val userMessage =
+            "AI 服務設定好似有問題（錯誤 $statusCode），請檢查下 GEMINI_MODEL 同 API Key。"
+    }
+
+    class Blocked(val reason: String) : ChatError("Response blocked: $reason") {
+        override val userMessage = "呢條問題我暫時答唔到，不如換個講法試下？"
+    }
+
+    class InvalidResponse(cause: Throwable? = null) : ChatError("AI response could not be parsed", cause) {
+        override val userMessage = "AI 回覆有啲古怪，麻煩再問多次 🙇"
+    }
+}

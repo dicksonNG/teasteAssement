@@ -1,0 +1,84 @@
+package com.example.teasteassement.feature.chat.presentation
+
+import androidx.compose.runtime.Immutable
+
+@Immutable
+data class ChatUiState(
+    val messages: List<ChatMessageUi> = emptyList(),
+    val isLoadingHistory: Boolean = false,
+    val inputText: String = "",
+    val sendStatus: SendStatus = SendStatus.Idle,
+    val expandedCardKeys: Set<String> = emptySet(),
+    val showClearConfirmation: Boolean = false,
+    val quickPrompts: List<String> = DefaultQuickPrompts,
+) {
+    val isSending: Boolean get() = sendStatus is SendStatus.Sending
+    val errorMessage: String? get() = (sendStatus as? SendStatus.Error)?.message
+    val canSend: Boolean get() = inputText.isNotBlank() && !isSending
+    val canClear: Boolean get() = messages.isNotEmpty() && !isSending
+
+    companion object {
+        val DefaultQuickPrompts = listOf(
+            "今日好攰，想食暖笠笠湯麵",
+            "Coquitlam 有咩高質日本嘢？",
+            "想食清淡少少、唔好太貴",
+            "Richmond 有冇正宗港式茶餐廳？",
+        )
+    }
+}
+
+@Immutable
+sealed interface SendStatus {
+    data object Idle : SendStatus
+    data object Sending : SendStatus
+    data class Error(val message: String) : SendStatus
+}
+
+@Immutable
+data class ChatMessageUi(
+    val id: Long,
+    val isFromUser: Boolean,
+    val text: String,
+    val restaurants: List<RestaurantCardUi>,
+)
+
+@Immutable
+data class RestaurantCardUi(
+    /** Stable key unique across the whole chat: "<messageId>-<index>". */
+    val key: String,
+    val messageId: Long,
+    val index: Int,
+    val name: String,
+    val cuisine: String,
+    val district: String,
+    val address: String?,
+    val isAddressVerified: Boolean,
+    val priceRange: String?,
+    val ratingLabel: String?,
+    val signatureDishes: List<String>,
+    val reviewSummary: String?,
+    val reason: String?,
+    val thumbnailUrl: String?,
+    val mapsLocation: String,
+)
+
+sealed interface ChatUiEvent {
+    data class InputChanged(val text: String) : ChatUiEvent
+    data object SendClicked : ChatUiEvent
+    data class QuickPromptClicked(val prompt: String) : ChatUiEvent
+    data class RestaurantCardToggled(val key: String) : ChatUiEvent
+    data class OpenMapClicked(val restaurant: RestaurantCardUi) : ChatUiEvent
+    data class RestaurantClicked(val restaurant: RestaurantCardUi) : ChatUiEvent
+    data object ErrorDismissed : ChatUiEvent
+    data object ClearChatClicked : ChatUiEvent
+    data object ClearChatConfirmed : ChatUiEvent
+    data object ClearChatDismissed : ChatUiEvent
+    data object OpenProfileClicked : ChatUiEvent
+}
+
+sealed interface ChatUiEffect {
+    data class OpenMap(val name: String, val location: String) : ChatUiEffect
+    data object NavigateToProfile : ChatUiEffect
+    data class NavigateToRestaurant(val messageId: Long, val index: Int) : ChatUiEffect
+    data class ShowSnackbar(val message: String) : ChatUiEffect
+}

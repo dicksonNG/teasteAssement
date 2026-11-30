@@ -1,0 +1,186 @@
+package com.example.teasteassement.feature.chat.presentation
+
+import com.example.teasteassement.fakes.FakeChatRepository
+import com.example.teasteassement.fakes.FakeTasteProfileRepository
+import com.example.teasteassement.feature.chat.domain.model.ChatError
+import com.example.teasteassement.feature.chat.domain.model.RestaurantCardInfo
+import com.example.teasteassement.feature.chat.domain.usecase.ClearChatHistoryUseCase
+import com.example.teasteassement.feature.chat.domain.usecase.GetChatHistoryUseCase
+import com.example.teasteassement.feature.chat.domain.usecase.SendMessageUseCase
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+/**
+ * 📘 LESSON 6 — Testing a ViewModel (state + effects)
+ *
+ * Three tricks you need:
+ *
+ * 1. `viewModelScope` runs on Dispatchers.Main, which doesn't exist in unit tests.
+ *    → Replace it with a test dispatcher in @BeforeTest (`Dispatchers.setMain`) and
+ *      restore it in @AfterTest (`Dispatchers.resetMain`).
+ *
+ * 2. Our uiState uses `stateIn(WhileSubscribed)`, so it only updates while someone is
+ *    collecting it (like the real screen does).
+ *    → Start a collector in `backgroundScope`; runTest cancels it automatically.
+ *
+ * 3. Coroutines launched by the ViewModel are queued, not run immediately.
+ *    → Call `advanceUntilIdle()` to run everything that's pending before asserting.
+ *
+ * We drive the ViewModel exactly like the UI does: `onEvent(...)` in, `uiState`/`effects` out.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+class ChatViewModelTest {
+
+    private val chatRepository = FakeChatRepository()
+    private val profileRepository = FakeTasteProfileRepository()
+
+    @BeforeTest
+    fun setUp() {
+        Dispatchers.setMain(UnconfinedTestDispatcher())
+    }
+
+    @AfterTest
+    fun tearDown() {
+        Dispatchers.resetMain()
+    }
+
+    private fun createViewModel() = ChatViewModel(
+        getChatHistory = GetChatHistoryUseCase(chatRepository),
+        sendMessage = SendMessageUseCase(chatRepository, profileRepository),
+        clearChatHistory = ClearChatHistoryUseCase(chatRepository),
+    )
+
+    /** Creates the ViewModel and keeps its uiState "hot" like a visible screen would. */
+    private fun TestScope.createObservedViewModel(): ChatViewModel {
+        val viewModel = createViewModel()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+        return viewModel
+    }
+
+    @Test
+    fun beforeHistoryLoadsTheStateIsLoading() {
+        // No collector yet → we only see stateIn's initialValue.
+        assertTrue(createViewModel().uiState.value.isLoadingHistory)
+    }
+
+    @Test
+    fun typingUpdatesInputAndEnablesSend() = runTest {
+        val viewModel = createObservedViewModel()
+
+        viewModel.onEvent(ChatUiEvent.InputChanged("想食拉麵"))
+
+        val state = viewModel.uiState.value
+        assertEquals("想食拉麵", state.inputText)
+        assertTrue(state.canSend)
+        assertFalse(state.isLoadingHistory)
+    }
+
+    @Test
+    fun sendShowsTypingIndicatorUntilTheReplyArrives() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        chatRepository.sendGate = gate // the fake "AI" will wait until we release it
+        val viewModel = createObservedViewModel()
+
+        viewModel.onEvent(ChatUiEvent.InputChanged("hi"))
+        viewModel.onEvent(ChatUiEvent.SendClicked)
+        advanceUntilIdle()
+
+        // While waiting: typing indicator on, input cleared, can't send twice.
+        assertEquals(SendStatus.Sending, viewModel.uiState.value.sendStatus)
+        assertEquals("", viewModel.uiState.value.inputText)
+        assertFalse(viewModel.uiState.value.canSend)
+
+        gate.complete(Unit) // the "AI" replies
+        advanceUntilIdle()
+
+        assertEquals(SendStatus.Idle, viewModel.uiState.value.sendStatus)
+        assertEquals(2, viewModel.uiState.value.messages.size) // user + assistant
+        assertTrue(viewModel.uiState.value.messages.first().isFromUser)
+    }
+
+    @Test
+    fun quickPromptChipSendsItsText() = runTest {
+        val viewModel = createObservedViewModel()
+
+        viewModel.onEvent(ChatUiEvent.QuickPromptClicked("想食清淡少少、唔好太貴"))
+        advanceUntilIdle()
+
+        assertEquals("想食清淡少少、唔好太貴", chatRepository.sentRequests.single().first)
+    }
+
+    @Test
+    fun busyServerShowsCantoneseErrorBanner() = runTest {
+        chatRepository.nextFailure = ChatError.Network(Exception("503"), isServerBusy = true)
+        val viewModel = createObservedViewModel()
+
+        viewModel.onEvent(ChatUiEvent.QuickPromptClicked("hi"))
+        advanceUntilIdle()
+
+        assertEquals("AI 伺服器暫時太繁忙，請過幾秒再試下！", viewModel.uiState.value.errorMessage)
+
+        viewModel.onEvent(ChatUiEvent.ErrorDismissed)
+        assertNull(viewModel.uiState.value.errorMessage)
+    }
+
+    @Test
+    fun missingApiKeyGivesTheTypedTextBack() = runTest {
+        chatRepository.nextFailure = ChatError.MissingApiKey
+        val viewModel = createObservedViewModel()
+
+        viewModel.onEvent(ChatUiEvent.InputChanged("我打咗好長一段字"))
+        viewModel.onEvent(ChatUiEvent.SendClicked)
+        advanceUntilIdle()
+
+        assertEquals("我打咗好長一段字", viewModel.uiState.value.inputText, "user shouldn't lose what they typed")
+    }
+
+    @Test
+    fun tappingARestaurantEmitsANavigationEffect() = runTest {
+        chatRepository.replyRestaurants = listOf(RestaurantCardInfo(name = "Demo Sushi", cuisine = "日本菜", district = "Coquitlam"))
+        val viewModel = createObservedViewModel()
+        viewModel.onEvent(ChatUiEvent.QuickPromptClicked("壽司"))
+        advanceUntilIdle()
+        val card = viewModel.uiState.value.messages.last().restaurants.single()
+
+        viewModel.onEvent(ChatUiEvent.RestaurantClicked(card))
+        advanceUntilIdle()
+
+        // 📘 One-off effects go through a Channel; `first()` receives the next one.
+        val effect = assertIs<ChatUiEffect.NavigateToRestaurant>(viewModel.effects.first())
+        assertEquals(card.messageId, effect.messageId)
+        assertEquals(0, effect.index)
+    }
+
+    @Test
+    fun clearChatAsksForConfirmationFirst() = runTest {
+        val viewModel = createObservedViewModel()
+
+        viewModel.onEvent(ChatUiEvent.ClearChatClicked)
+        assertTrue(viewModel.uiState.value.showClearConfirmation)
+        assertEquals(0, chatRepository.clearCalls, "nothing deleted until confirmed")
+
+        viewModel.onEvent(ChatUiEvent.ClearChatConfirmed)
+        advanceUntilIdle()
+
+        assertEquals(1, chatRepository.clearCalls)
+        assertFalse(viewModel.uiState.value.showClearConfirmation)
+        assertIs<ChatUiEffect.ShowSnackbar>(viewModel.effects.first())
+    }
+}

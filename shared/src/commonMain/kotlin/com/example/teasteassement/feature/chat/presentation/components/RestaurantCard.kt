@@ -1,0 +1,223 @@
+package com.example.teasteassement.feature.chat.presentation.components
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.example.teasteassement.core.designsystem.AppIcons
+import com.example.teasteassement.core.designsystem.RestaurantImage
+import com.example.teasteassement.feature.chat.presentation.RestaurantCardUi
+
+/**
+ * Tapping the card (or a verified address) opens the detail screen; the chevron
+ * expands inline details (why it suits you, what diners love, open-in-maps).
+ */
+@Composable
+fun RestaurantCard(
+    card: RestaurantCardUi,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    onOpenDetail: () -> Unit,
+    onOpenMap: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val chevronRotation by animateFloatAsState(if (expanded) 180f else 0f, label = "chevron")
+
+    ElevatedCard(onClick = onOpenDetail, modifier = modifier.fillMaxWidth()) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                RestaurantImage(
+                    url = card.thumbnailUrl,
+                    cuisine = card.cuisine,
+                    contentDescription = card.name,
+                    modifier = Modifier.size(76.dp).clip(RoundedCornerShape(14.dp)),
+                )
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Row(verticalAlignment = Alignment.Top) {
+                        Text(
+                            text = card.name,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                        card.ratingLabel?.let { RatingBadge(it) }
+                    }
+                    Text(
+                        text = listOf(card.cuisine, card.district).joinToString(" · "),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    card.priceRange?.let {
+                        Text(
+                            text = "💵 $it",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+
+            card.address?.let { AddressRow(it, card.isAddressVerified, onClick = onOpenDetail) }
+
+            if (card.signatureDishes.isNotEmpty()) DishChips(card.signatureDishes.take(MAX_CHIPS))
+
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = "撳入去睇地圖同詳情",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.weight(1f),
+                )
+                IconButton(onClick = onToggle) {
+                    Icon(
+                        imageVector = AppIcons.ExpandMore,
+                        contentDescription = if (expanded) "收埋詳情" else "睇多啲",
+                        modifier = Modifier.rotate(chevronRotation),
+                    )
+                }
+            }
+
+            AnimatedVisibility(
+                visible = expanded,
+                enter = expandVertically() + fadeIn(),
+                exit = shrinkVertically() + fadeOut(),
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    card.reason?.let { InfoBox("💡 點解啱你", it, highlight = true) }
+                    card.reviewSummary?.let { InfoBox("💬 食客點講", it, highlight = false) }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = onOpenDetail, modifier = Modifier.weight(1f)) { Text("詳情") }
+                        FilledTonalButton(onClick = onOpenMap, modifier = Modifier.weight(1f)) {
+                            Icon(AppIcons.Place, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("喺地圖打開")
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Verified addresses are styled as links; unverified ones are muted with a hint. */
+@Composable
+internal fun AddressRow(address: String, isVerified: Boolean, onClick: () -> Unit) {
+    val color = if (isVerified) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = if (isVerified) {
+            Modifier.clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button, onClick = onClick)
+        } else {
+            Modifier
+        },
+    ) {
+        Icon(AppIcons.Place, contentDescription = null, tint = color, modifier = Modifier.size(16.dp))
+        Spacer(Modifier.width(4.dp))
+        Text(
+            text = address,
+            style = MaterialTheme.typography.bodySmall,
+            color = color,
+            textDecoration = if (isVerified) TextDecoration.Underline else null,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false),
+        )
+        Spacer(Modifier.width(6.dp))
+        Text(
+            text = if (isVerified) "✓ 已核實" else "未核實",
+            style = MaterialTheme.typography.labelSmall,
+            color = color,
+        )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun DishChips(dishes: List<String>) {
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        dishes.forEach { dish ->
+            Surface(
+                color = MaterialTheme.colorScheme.secondaryContainer,
+                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                shape = RoundedCornerShape(50),
+            ) {
+                Text(
+                    text = "🍴 $dish",
+                    style = MaterialTheme.typography.labelMedium,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+internal fun RatingBadge(label: String) {
+    Surface(
+        color = MaterialTheme.colorScheme.tertiaryContainer,
+        contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+        shape = RoundedCornerShape(8.dp),
+        modifier = Modifier.padding(start = 6.dp),
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+        )
+    }
+}
+
+@Composable
+internal fun InfoBox(title: String, body: String, highlight: Boolean) {
+    Surface(
+        color = if (highlight) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+        contentColor = if (highlight) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+        shape = RoundedCornerShape(12.dp),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(10.dp)) {
+            Text(title, style = MaterialTheme.typography.labelLarge)
+            Text(body, style = MaterialTheme.typography.bodyMedium)
+        }
+    }
+}
+
+private const val MAX_CHIPS = 3

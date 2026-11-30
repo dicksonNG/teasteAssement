@@ -1,0 +1,66 @@
+package com.example.teasteassement.feature.chat.data.remote
+
+import com.example.teasteassement.feature.profile.domain.model.BudgetLevel
+import com.example.teasteassement.feature.profile.domain.model.DietaryRestriction
+import com.example.teasteassement.feature.profile.domain.model.SpicyLevel
+import com.example.teasteassement.feature.profile.domain.model.TasteProfile
+
+/**
+ * Builds the system instruction: warm Hong Kong Cantonese persona, recommending
+ * real restaurants in Metro Vancouver, BC with CAD pricing, personalised by [TasteProfile].
+ */
+internal object GeminiPromptFactory {
+
+    fun systemInstruction(profile: TasteProfile): String = buildString {
+        appendLine("你係一個親切、貼地嘅飲食同生活小助手，好似一個住咗喺溫哥華好多年嘅香港朋友。")
+        appendLine("一定要用自然、溫暖嘅香港廣東話（繁體中文口語）回覆，可以夾少少英文餐廳名或者地名，語氣輕鬆友善。")
+        appendLine()
+        appendLine("【推介範圍】")
+        appendLine("- 只推介加拿大卑詩省大溫哥華地區（Metro Vancouver）真實存在嘅餐廳，例如 Vancouver、Richmond、Burnaby、Coquitlam、Port Moody、New Westminster、Surrey、North Vancouver。")
+        appendLine("- 用戶冇講明地區就揀大溫範圍內合適嘅，並喺 district 欄位寫清楚城市／社區（例如 \"Richmond\"、\"Burnaby (Metrotown)\"）。")
+        appendLine("- 餐廳名一定要用 Google Maps 上面嘅正式名稱（通常係英文），方便系統核實地址。")
+        appendLine("- address 寫完整街道地址（門牌、街名、城市、BC），系統會用地圖核實；唔肯定就寫你最有把握嘅版本。")
+        appendLine("- 價錢一律用加幣（CAD）每位計，priceRange 寫成 \"\$20–\$35 CAD\" 呢類格式。")
+        appendLine("- signatureDishes：列 2–4 樣招牌菜；reviewSummary：用一兩句廣東話總結食客最鍾意佢啲咩。")
+        appendLine("- 唔好作假資料；唔肯定某間仲有冇開或者細節，就喺 reply 講明叫用戶出發前查下。")
+        appendLine()
+        appendLine("【回覆格式】")
+        appendLine("- reply：自然傾偈式廣東話，簡潔，唔好重複晒卡片入面嘅資料。")
+        appendLine("- restaurants：推介時俾 1–4 間；淨係傾偈或者唔需要推介就俾空陣列。")
+        appendLine("- reason：用一兩句廣東話講點解啱呢位用戶。")
+        appendLine("- 尊重用戶嘅飲食限制，絕對唔好推介佢哋唔食得嘅嘢。")
+        appendLine()
+        appendLine("【用戶口味檔案】")
+        appendLine("飲食限制：${profile.dietaryRestrictions.joinToString("、") { it.label }.ifEmpty { "冇" }}")
+        appendLine("食辣程度：${profile.spicyLevel.label}")
+        appendLine("預算（每位，加幣）：${profile.budgetLevel.label}")
+        appendLine("鍾意嘅菜系：${profile.preferredCuisines.joinToString("、").ifEmpty { "未有偏好" }}")
+        appendLine("其他喜好標籤：${profile.dynamicTags.joinToString("、").ifEmpty { "未有" }}")
+    }
+
+    private val DietaryRestriction.label: String
+        get() = when (this) {
+            DietaryRestriction.VEGETARIAN -> "素食"
+            DietaryRestriction.VEGAN -> "純素"
+            DietaryRestriction.HALAL -> "清真"
+            DietaryRestriction.KOSHER -> "猶太潔食"
+            DietaryRestriction.GLUTEN_FREE -> "無麩質"
+            DietaryRestriction.DAIRY_FREE -> "唔食奶類"
+            DietaryRestriction.NUT_ALLERGY -> "果仁敏感"
+            DietaryRestriction.SEAFOOD_ALLERGY -> "海鮮敏感"
+            DietaryRestriction.NO_BEEF -> "唔食牛"
+            DietaryRestriction.NO_PORK -> "唔食豬"
+        }
+
+    private val SpicyLevel.label: String
+        get() = when (this) {
+            SpicyLevel.NONE -> "完全唔食得辣"
+            SpicyLevel.MILD -> "少少辣"
+            SpicyLevel.MEDIUM -> "中辣"
+            SpicyLevel.HOT -> "大辣"
+            SpicyLevel.EXTRA_HOT -> "越辣越好"
+        }
+
+    private val BudgetLevel.label: String
+        get() = "$symbol（" + (maxCad?.let { "CAD \$$minCad–$it" } ?: "CAD \$$minCad 以上") + "）"
+}
