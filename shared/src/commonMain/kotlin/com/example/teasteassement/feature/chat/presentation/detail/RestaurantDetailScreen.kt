@@ -61,9 +61,9 @@ fun RestaurantDetailRoute(
     messageId: Long,
     index: Int,
     onBack: () -> Unit,
-    viewModel: RestaurantDetailViewModel = koinViewModel(key = "restaurant-$messageId-$index") {
-        parametersOf(messageId, index)
-    },
+    // Scoped to this screen's navigation back-stack entry: a new ViewModel per opened
+    // restaurant, cleared automatically when the user navigates back.
+    viewModel: RestaurantDetailViewModel = koinViewModel { parametersOf(messageId, index) },
     mapNavigator: MapNavigator = koinInject(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
