@@ -11,6 +11,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
+import com.example.teasteassement.feature.booking.presentation.history.BookingHistoryRoute
 import com.example.teasteassement.feature.chat.presentation.ChatRoute
 import com.example.teasteassement.feature.chat.presentation.detail.RestaurantDetailRoute
 import com.example.teasteassement.feature.profile.presentation.ProfileRoute
@@ -43,12 +44,17 @@ fun AppNavHost(
                 // dropUnlessResumed ignores taps while a transition is running,
                 // so a double tap can't push the same screen twice.
                 onOpenProfile = dropUnlessResumed { navController.navigate(ProfileDestination) },
+                onOpenBookingHistory = dropUnlessResumed { navController.navigate(BookingHistoryDestination) },
                 onOpenRestaurant = { messageId, index ->
                     navController.navigate(RestaurantDetailDestination(messageId, index)) {
                         launchSingleTop = true
                     }
                 },
             )
+        }
+
+        composable<BookingHistoryDestination> {
+            BookingHistoryRoute(onBack = dropUnlessResumed { navController.popBackStack() })
         }
 
         composable<ProfileDestination> {

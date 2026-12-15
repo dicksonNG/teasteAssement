@@ -1,6 +1,8 @@
 package com.example.teasteassement.feature.booking
 
 import com.example.teasteassement.core.network.createHttpClient
+import com.example.teasteassement.fakes.FakeBookingRecordDao
+import com.example.teasteassement.fakes.TestTime
 import com.example.teasteassement.fakes.testMockEngine
 import com.example.teasteassement.feature.booking.data.remote.VapiConfig
 import com.example.teasteassement.feature.booking.data.repository.VapiVoiceBookingRepositoryImpl
@@ -38,6 +40,7 @@ class VapiVoiceBookingRepositoryImplTest {
     )
     private val json = headersOf(HttpHeaders.ContentType, "application/json")
     private val sentBodies = mutableListOf<String>()
+    private val dao = FakeBookingRecordDao()
     private var getCount = 0
 
     private fun TestScope.repository(getResponses: List<String>, postStatus: HttpStatusCode = HttpStatusCode.Created) =
@@ -55,6 +58,9 @@ class VapiVoiceBookingRepositoryImplTest {
                 },
             ),
             config = VapiConfig(apiKey = "test-key", phoneNumberId = "phone-1"),
+            bookingRecordDao = dao,
+            clock = TestTime.clock,
+            timeZone = TestTime.vancouver,
         )
 
     @Test
@@ -96,6 +102,41 @@ class VapiVoiceBookingRepositoryImplTest {
     }
 
     @Test
+    fun confirmedBookingIsSavedToHistoryAutomatically() = runTest {
+        val repo = repository(
+            listOf(
+                """{"id":"call-123","status":"ended","endedReason":"assistant-ended-call","transcript":"AI: Hi\nUser: OK",
+                    "analysis":{"summary":"Booked for 7pm, 2 people.","successEvaluation":true}}""",
+            ),
+        )
+        val callId = repo.startCall(request.copy(restaurantAddress = "2929 Barnet Hwy"))
+
+        repo.observeCall(callId).toList()
+
+        val saved = dao.rows.value.single()
+        assertEquals("Demo Sushi", saved.restaurantName)
+        assertEquals("2929 Barnet Hwy", saved.address)
+        assertEquals("+16045550123", saved.phoneNumber)
+        assertEquals("Booked for 7pm, 2 people.", saved.callSummary)
+        assertEquals(TestTime.millis(2026, 12, 14, 19, 0), saved.scheduledEpochMillis, "今晚 7:00 parsed")
+        assertEquals(TestTime.now.toEpochMilliseconds(), saved.createdAtMillis)
+        assertFalse(saved.isSimulated)
+    }
+
+    @Test
+    fun unconfirmedCallIsNotSaved() = runTest {
+        val repo = repository(
+            listOf("""{"id":"call-123","status":"ended","analysis":{"summary":"Fully booked.","successEvaluation":"false"}}"""),
+        )
+        val callId = repo.startCall(request)
+
+        val last = repo.observeCall(callId).toList().last()
+
+        assertIs<BookingCallState.Completed>(last)
+        assertTrue(dao.rows.value.isEmpty())
+    }
+
+    @Test
     fun noAnswerBecomesAFriendlyFailure() = runTest {
         val repo = repository(listOf("""{"id":"call-123","status":"ended","endedReason":"customer-did-not-answer"}"""))
 
@@ -109,6 +150,8 @@ class VapiVoiceBookingRepositoryImplTest {
         val repo = VapiVoiceBookingRepositoryImpl(
             httpClient = createHttpClient(testMockEngine { error("must not call Vapi without keys") }),
             config = VapiConfig(apiKey = "", phoneNumberId = ""),
+            bookingRecordDao = dao,
+            clock = TestTime.clock,
         )
 
         assertFalse(repo.isLiveCallingConfigured)

@@ -3,8 +3,11 @@ package com.example.teasteassement.feature.booking.presentation
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.teasteassement.feature.booking.domain.model.BookingCallState
+import com.example.teasteassement.feature.booking.domain.model.BookingRecord
 import com.example.teasteassement.feature.booking.domain.model.BookingRequest
+import com.example.teasteassement.feature.booking.domain.model.CalendarError
 import com.example.teasteassement.feature.booking.domain.model.VoiceBookingError
+import com.example.teasteassement.feature.booking.domain.usecase.AddBookingToCalendarUseCase
 import com.example.teasteassement.feature.booking.domain.usecase.ObserveBookingCallUseCase
 import com.example.teasteassement.feature.booking.domain.usecase.StartVoiceBookingUseCase
 import kotlinx.coroutines.Job
@@ -21,6 +24,7 @@ import kotlinx.coroutines.launch
 class VoiceBookingViewModel(
     private val startVoiceBooking: StartVoiceBookingUseCase,
     private val observeBookingCall: ObserveBookingCallUseCase,
+    private val addBookingToCalendar: AddBookingToCalendarUseCase,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(VoiceBookingUiState(isAvailable = startVoiceBooking.isAvailable))
@@ -34,6 +38,7 @@ class VoiceBookingViewModel(
                 state.copy(
                     isSheetOpen = true,
                     restaurantName = event.restaurantName,
+                    restaurantAddress = event.restaurantAddress,
                     targetPhone = state.targetPhone.ifBlank { event.restaurantPhone.orEmpty() },
                 )
             }
@@ -68,8 +73,9 @@ class VoiceBookingViewModel(
             VoiceBookingUiEvent.StartOver -> {
                 if (_uiState.value.isCallActive) return
                 callJob?.cancel()
-                _uiState.update { it.copy(callState = BookingCallState.Idle, formError = null) }
+                _uiState.update { it.copy(callState = BookingCallState.Idle, formError = null, calendarMessage = null) }
             }
+            VoiceBookingUiEvent.AddToCalendarClicked -> addToCalendar()
         }
     }
 
@@ -104,6 +110,34 @@ class VoiceBookingViewModel(
         }
     }
 
+    private fun addToCalendar() {
+        val state = _uiState.value
+        val result = state.callState as? BookingCallState.Completed ?: return
+        if (state.isAddingToCalendar || !result.isConfirmed) return
+
+        _uiState.update { it.copy(isAddingToCalendar = true, calendarMessage = null) }
+        viewModelScope.launch {
+            val record = BookingRecord(
+                restaurantName = state.restaurantName,
+                address = state.restaurantAddress,
+                phoneNumber = state.targetPhone,
+                partySize = state.partySize,
+                dateTimeText = state.dateTimeText,
+                scheduledEpochMillis = null, // derived from dateTimeText by the calendar
+                customerName = state.customerName,
+                specialNotes = state.specialNotes.trim().ifEmpty { null },
+                callSummary = result.summary,
+                transcript = result.transcript,
+                createdAtMillis = 0,
+            )
+            val message = addBookingToCalendar(record).fold(
+                onSuccess = { "📅 已經開咗日曆，記得確認儲存！" },
+                onFailure = { (it as? CalendarError)?.userMessage ?: "加入日曆失敗，請再試一次。" },
+            )
+            _uiState.update { it.copy(isAddingToCalendar = false, calendarMessage = message) }
+        }
+    }
+
     private fun VoiceBookingUiState.toRequest() = BookingRequest(
         restaurantName = restaurantName,
         targetPhoneNumber = targetPhone,
@@ -112,5 +146,6 @@ class VoiceBookingViewModel(
         customerName = customerName,
         customerCallbackPhone = callbackPhone,
         specialNotes = specialNotes,
+        restaurantAddress = restaurantAddress,
     )
 }

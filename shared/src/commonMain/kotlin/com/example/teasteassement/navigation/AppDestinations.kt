@@ -17,4 +17,7 @@ data object ChatDestination
 data object ProfileDestination
 
 @Serializable
+data object BookingHistoryDestination
+
+@Serializable
 data class RestaurantDetailDestination(val messageId: Long, val index: Int)

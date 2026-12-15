@@ -82,6 +82,7 @@ class ChatViewModel(
             ChatUiEvent.ClearChatDismissed -> localState.update { it.copy(showClearConfirmation = false) }
             ChatUiEvent.ClearChatConfirmed -> clearChat()
             ChatUiEvent.OpenProfileClicked -> emit(ChatUiEffect.NavigateToProfile)
+            ChatUiEvent.OpenBookingHistoryClicked -> emit(ChatUiEffect.NavigateToBookingHistory)
         }
     }
 

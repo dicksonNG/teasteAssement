@@ -1,7 +1,10 @@
 package com.example.teasteassement.feature.booking
 
+import com.example.teasteassement.fakes.FakeBookingCalendar
 import com.example.teasteassement.fakes.FakeVoiceBookingRepository
 import com.example.teasteassement.feature.booking.domain.model.BookingCallState
+import com.example.teasteassement.feature.booking.domain.model.CalendarError
+import com.example.teasteassement.feature.booking.domain.usecase.AddBookingToCalendarUseCase
 import com.example.teasteassement.feature.booking.domain.usecase.ObserveBookingCallUseCase
 import com.example.teasteassement.feature.booking.domain.usecase.StartVoiceBookingUseCase
 import com.example.teasteassement.feature.booking.presentation.VoiceBookingUiEvent
@@ -27,11 +30,16 @@ class VoiceBookingViewModelTest {
     @BeforeTest fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
     @AfterTest fun tearDown() = Dispatchers.resetMain()
 
-    private fun viewModel(repository: FakeVoiceBookingRepository) =
-        VoiceBookingViewModel(StartVoiceBookingUseCase(repository), ObserveBookingCallUseCase(repository))
+    private val calendar = FakeBookingCalendar()
+
+    private fun viewModel(repository: FakeVoiceBookingRepository) = VoiceBookingViewModel(
+        StartVoiceBookingUseCase(repository),
+        ObserveBookingCallUseCase(repository),
+        AddBookingToCalendarUseCase(calendar),
+    )
 
     private fun VoiceBookingViewModel.fillForm() {
-        onEvent(VoiceBookingUiEvent.Open("Demo Sushi", "(604) 555-0123"))
+        onEvent(VoiceBookingUiEvent.Open("Demo Sushi", "(604) 555-0123", "2929 Barnet Hwy"))
         onEvent(VoiceBookingUiEvent.CustomerNameChanged("陳生"))
         onEvent(VoiceBookingUiEvent.CallbackPhoneChanged("778-555-0199"))
     }
@@ -39,7 +47,7 @@ class VoiceBookingViewModelTest {
     @Test
     fun openingPrefillsTheRestaurantPhone() {
         val vm = viewModel(FakeVoiceBookingRepository())
-        vm.onEvent(VoiceBookingUiEvent.Open("Demo Sushi", "(604) 555-0123"))
+        vm.onEvent(VoiceBookingUiEvent.Open("Demo Sushi", "(604) 555-0123", null))
 
         assertTrue(vm.uiState.value.isSheetOpen)
         assertEquals("(604) 555-0123", vm.uiState.value.targetPhone)
@@ -98,6 +106,39 @@ class VoiceBookingViewModelTest {
         assertEquals(false, vm.uiState.value.showLiveCallConfirmation)
         assertTrue(vm.uiState.value.formError!!.contains("聯絡電話"))
         assertTrue(repository.startedRequests.isEmpty())
+    }
+
+    @Test
+    fun addToCalendarSendsTheBookingAndShowsCantoneseFeedback() = runTest {
+        val vm = viewModel(FakeVoiceBookingRepository())
+        vm.fillForm()
+        vm.onEvent(VoiceBookingUiEvent.StartClicked)
+        vm.onEvent(VoiceBookingUiEvent.LiveCallConfirmed)
+        advanceUntilIdle()
+
+        vm.onEvent(VoiceBookingUiEvent.AddToCalendarClicked)
+        advanceUntilIdle()
+
+        val event = calendar.added.single()
+        assertEquals("Demo Sushi", event.restaurantName)
+        assertEquals("2929 Barnet Hwy", event.address)
+        assertEquals("今晚 7:00", event.dateTimeText)
+        assertEquals("📅 已經開咗日曆，記得確認儲存！", vm.uiState.value.calendarMessage)
+    }
+
+    @Test
+    fun calendarFailureShowsItsMessage() = runTest {
+        calendar.result = Result.failure(CalendarError("未有日曆權限"))
+        val vm = viewModel(FakeVoiceBookingRepository())
+        vm.fillForm()
+        vm.onEvent(VoiceBookingUiEvent.StartClicked)
+        vm.onEvent(VoiceBookingUiEvent.LiveCallConfirmed)
+        advanceUntilIdle()
+
+        vm.onEvent(VoiceBookingUiEvent.AddToCalendarClicked)
+        advanceUntilIdle()
+
+        assertEquals("未有日曆權限", vm.uiState.value.calendarMessage)
     }
 
     @Test

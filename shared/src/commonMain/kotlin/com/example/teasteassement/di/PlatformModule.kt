@@ -9,6 +9,7 @@ import org.koin.core.module.Module
  * - `RoomDatabase.Builder<AppDatabase>`
  * - `MapNavigator`
  * - `ExternalLauncher` (browser / dialer)
+ * - `BookingCalendar` (CalendarLauncher: Intent / EventKit)
  * - `AddressVerifier` (Geocoder / CLGeocoder)
  */
 expect val platformModule: Module

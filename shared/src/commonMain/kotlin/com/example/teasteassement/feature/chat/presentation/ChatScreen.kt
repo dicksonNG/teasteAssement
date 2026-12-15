@@ -53,6 +53,7 @@ import org.koin.compose.viewmodel.koinViewModel
 fun ChatRoute(
     onOpenProfile: () -> Unit,
     onOpenRestaurant: (messageId: Long, index: Int) -> Unit,
+    onOpenBookingHistory: () -> Unit,
     viewModel: ChatViewModel = koinViewModel(),
     mapNavigator: MapNavigator = koinInject(),
     externalLauncher: ExternalLauncher = koinInject(),
@@ -68,6 +69,7 @@ fun ChatRoute(
                 }
             }
             ChatUiEffect.NavigateToProfile -> onOpenProfile()
+            ChatUiEffect.NavigateToBookingHistory -> onOpenBookingHistory()
             is ChatUiEffect.NavigateToRestaurant -> onOpenRestaurant(effect.messageId, effect.index)
             is ChatUiEffect.OpenUrl -> {
                 if (!externalLauncher.openUrl(effect.url)) {
@@ -101,6 +103,9 @@ fun ChatScreen(
                     }
                 },
                 actions = {
+                    IconButton(onClick = { onEvent(ChatUiEvent.OpenBookingHistoryClicked) }) {
+                        Icon(AppIcons.Event, contentDescription = "我嘅訂位")
+                    }
                     IconButton(
                         onClick = { onEvent(ChatUiEvent.ClearChatClicked) },
                         enabled = state.canClear,

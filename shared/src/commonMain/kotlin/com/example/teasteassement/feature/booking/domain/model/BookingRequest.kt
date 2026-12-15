@@ -12,4 +12,6 @@ data class BookingRequest(
     /** E.164 callback number the restaurant can use. */
     val customerCallbackPhone: String,
     val specialNotes: String?,
+    /** For history and the calendar event location. */
+    val restaurantAddress: String? = null,
 )

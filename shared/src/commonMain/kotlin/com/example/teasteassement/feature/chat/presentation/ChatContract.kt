@@ -77,11 +77,13 @@ sealed interface ChatUiEvent {
     data object ClearChatConfirmed : ChatUiEvent
     data object ClearChatDismissed : ChatUiEvent
     data object OpenProfileClicked : ChatUiEvent
+    data object OpenBookingHistoryClicked : ChatUiEvent
 }
 
 sealed interface ChatUiEffect {
     data class OpenMap(val name: String, val location: String) : ChatUiEffect
     data object NavigateToProfile : ChatUiEffect
+    data object NavigateToBookingHistory : ChatUiEffect
     data class NavigateToRestaurant(val messageId: Long, val index: Int) : ChatUiEffect
     data class OpenUrl(val url: String) : ChatUiEffect
     data class ShowSnackbar(val message: String) : ChatUiEffect

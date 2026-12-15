@@ -12,6 +12,8 @@ import com.example.teasteassement.core.datastore.createPreferencesDataStore
 import com.example.teasteassement.core.di.AppDispatcher
 import com.example.teasteassement.core.platform.ExternalLauncher
 import com.example.teasteassement.core.platform.MapNavigator
+import com.example.teasteassement.feature.booking.domain.repository.BookingCalendar
+import com.example.teasteassement.feature.booking.platform.CalendarLauncher
 import com.example.teasteassement.feature.chat.data.geocoding.PlatformAddressVerifier
 import com.example.teasteassement.feature.chat.domain.repository.AddressVerifier
 import org.koin.core.qualifier.named
@@ -23,6 +25,7 @@ actual val platformModule = module {
     single<HttpClientEngine> { OkHttp.create() }
     single { MapNavigator(get<Context>().applicationContext) }
     single { ExternalLauncher(get<Context>().applicationContext) }
+    single<BookingCalendar> { CalendarLauncher(get<Context>().applicationContext) }
     single<AddressVerifier> { PlatformAddressVerifier(get<Context>(), get(named(AppDispatcher.IO))) }
     single<DataStore<Preferences>> {
         val context = get<Context>()

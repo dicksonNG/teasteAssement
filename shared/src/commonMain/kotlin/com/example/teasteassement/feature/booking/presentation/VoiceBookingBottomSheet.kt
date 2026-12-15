@@ -74,7 +74,7 @@ fun VoiceBookingBottomSheet(
                 BookingCallState.Idle -> BookingForm(state, onEvent)
                 is BookingCallState.Dialing -> CallProgress(status = "撥緊號俾 ${state.restaurantName}…", lines = emptyList())
                 is BookingCallState.InProgress -> CallProgress(status = call.liveStatus, lines = call.liveTranscriptLines)
-                is BookingCallState.Completed -> CallResult(call, onEvent)
+                is BookingCallState.Completed -> CallResult(call, state, onEvent)
                 is BookingCallState.Failed -> CallFailed(call.reason, onEvent)
             }
         }
@@ -256,7 +256,11 @@ private fun Transcript(lines: List<String>) {
 }
 
 @Composable
-private fun CallResult(result: BookingCallState.Completed, onEvent: (VoiceBookingUiEvent) -> Unit) {
+private fun CallResult(
+    result: BookingCallState.Completed,
+    state: VoiceBookingUiState,
+    onEvent: (VoiceBookingUiEvent) -> Unit,
+) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Surface(
             color = if (result.isConfirmed) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.errorContainer,
@@ -272,6 +276,23 @@ private fun CallResult(result: BookingCallState.Completed, onEvent: (VoiceBookin
                 )
                 Text(result.summary, style = MaterialTheme.typography.bodyMedium)
             }
+        }
+        if (result.isConfirmed) {
+            Button(
+                onClick = { onEvent(VoiceBookingUiEvent.AddToCalendarClicked) },
+                enabled = !state.isAddingToCalendar,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text("📅 加入手機日曆")
+            }
+            state.calendarMessage?.let {
+                Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
+            }
+            Text(
+                "已自動記低喺「我嘅訂位」。",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
         result.transcript?.let { transcript ->
             Text("通話內容", style = MaterialTheme.typography.titleSmall)

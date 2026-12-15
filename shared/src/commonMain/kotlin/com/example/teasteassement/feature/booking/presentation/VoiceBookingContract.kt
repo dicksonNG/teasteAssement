@@ -9,6 +9,7 @@ data class VoiceBookingUiState(
     /** False when Vapi keys are missing: the entry button is hidden. */
     val isAvailable: Boolean = false,
     val restaurantName: String = "",
+    val restaurantAddress: String? = null,
     val partySize: Int = 2,
     val dateTimeText: String = DefaultDateTimeOptions.first(),
     val dateTimeOptions: List<String> = DefaultDateTimeOptions,
@@ -21,6 +22,9 @@ data class VoiceBookingUiState(
     /** Live mode only: the "are you sure?" dialog before a real call. */
     val showLiveCallConfirmation: Boolean = false,
     val callState: BookingCallState = BookingCallState.Idle,
+    val isAddingToCalendar: Boolean = false,
+    /** Cantonese feedback after "加入手機日曆", shown on the result card. */
+    val calendarMessage: String? = null,
 ) {
     val isCallActive: Boolean
         get() = callState is BookingCallState.Dialing || callState is BookingCallState.InProgress
@@ -38,7 +42,11 @@ data class VoiceBookingUiState(
 }
 
 sealed interface VoiceBookingUiEvent {
-    data class Open(val restaurantName: String, val restaurantPhone: String?) : VoiceBookingUiEvent
+    data class Open(
+        val restaurantName: String,
+        val restaurantPhone: String?,
+        val restaurantAddress: String?,
+    ) : VoiceBookingUiEvent
     data object Dismiss : VoiceBookingUiEvent
     data class PartySizeChanged(val partySize: Int) : VoiceBookingUiEvent
     data class DateTimeChanged(val text: String) : VoiceBookingUiEvent
@@ -51,4 +59,5 @@ sealed interface VoiceBookingUiEvent {
     data object LiveCallConfirmed : VoiceBookingUiEvent
     data object LiveCallCancelled : VoiceBookingUiEvent
     data object StartOver : VoiceBookingUiEvent
+    data object AddToCalendarClicked : VoiceBookingUiEvent
 }

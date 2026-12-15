@@ -141,7 +141,11 @@ fun RestaurantDetailScreen(
                     isVoiceBookingAvailable = voiceBookingState.isAvailable,
                     onAskAiToBook = {
                         onVoiceBookingEvent(
-                            VoiceBookingUiEvent.Open(state.restaurant.name, state.restaurant.booking.phoneDisplay),
+                            VoiceBookingUiEvent.Open(
+                                restaurantName = state.restaurant.name,
+                                restaurantPhone = state.restaurant.booking.phoneDisplay,
+                                restaurantAddress = state.restaurant.address,
+                            ),
                         )
                     },
                 )

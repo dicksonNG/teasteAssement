@@ -10,6 +10,8 @@ import com.example.teasteassement.core.datastore.TASTE_PROFILE_DATASTORE_FILE
 import com.example.teasteassement.core.datastore.createPreferencesDataStore
 import com.example.teasteassement.core.platform.ExternalLauncher
 import com.example.teasteassement.core.platform.MapNavigator
+import com.example.teasteassement.feature.booking.domain.repository.BookingCalendar
+import com.example.teasteassement.feature.booking.platform.CalendarLauncher
 import com.example.teasteassement.feature.chat.data.geocoding.PlatformAddressVerifier
 import com.example.teasteassement.feature.chat.domain.repository.AddressVerifier
 import io.ktor.client.engine.HttpClientEngine
@@ -24,6 +26,7 @@ actual val platformModule = module {
     single<HttpClientEngine> { Darwin.create() }
     single { MapNavigator() }
     single { ExternalLauncher() }
+    single<BookingCalendar> { CalendarLauncher() }
     single<AddressVerifier> { PlatformAddressVerifier() }
     single<DataStore<Preferences>> {
         createPreferencesDataStore { "${documentDirectory()}/$TASTE_PROFILE_DATASTORE_FILE" }

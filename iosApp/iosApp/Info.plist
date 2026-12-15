@@ -4,6 +4,10 @@
 <dict>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
+	<key>NSCalendarsUsageDescription</key>
+	<string>食乜好會將你經 AI 訂好嘅餐廳訂位加入日曆，方便提你準時赴約。</string>
+	<key>NSCalendarsWriteOnlyAccessUsageDescription</key>
+	<string>食乜好只會將餐廳訂位加入你嘅日曆，唔會讀取你其他行程。</string>
 	<key>LSApplicationQueriesSchemes</key>
 	<array>
 		<string>comgooglemaps</string>
