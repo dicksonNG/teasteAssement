@@ -40,6 +40,9 @@ import com.example.teasteassement.core.location.RequestLocationPermission
 import com.example.teasteassement.core.platform.ExternalLauncher
 import com.example.teasteassement.core.platform.MapNavigator
 import com.example.teasteassement.core.presentation.ObserveAsEffects
+import com.example.teasteassement.feature.menu.presentation.MenuScannerHost
+import com.example.teasteassement.feature.menu.presentation.MenuScannerUiEvent
+import com.example.teasteassement.feature.menu.presentation.MenuScannerViewModel
 import com.example.teasteassement.feature.chat.presentation.components.AiBubble
 import com.example.teasteassement.feature.chat.presentation.components.AiTypingBubble
 import com.example.teasteassement.feature.chat.presentation.components.ChatInputBar
@@ -84,7 +87,14 @@ fun ChatRoute(
         }
     }
 
-    ChatScreen(state = state, onEvent = viewModel::onEvent, snackbarHostState = snackbarHostState)
+    val menuScanner: MenuScannerViewModel = koinViewModel()
+    ChatScreen(
+        state = state,
+        onEvent = viewModel::onEvent,
+        snackbarHostState = snackbarHostState,
+        onScanMenu = { menuScanner.onEvent(MenuScannerUiEvent.Open(restaurantName = null)) },
+    )
+    MenuScannerHost(menuScanner)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -94,6 +104,7 @@ fun ChatScreen(
     onEvent: (ChatUiEvent) -> Unit,
     snackbarHostState: SnackbarHostState,
     modifier: Modifier = Modifier,
+    onScanMenu: (() -> Unit)? = null,
 ) {
     Scaffold(
         modifier = modifier,
@@ -149,6 +160,7 @@ fun ChatScreen(
                 modifier = Modifier.padding(vertical = 4.dp),
             )
             ChatInputBar(
+                onScanMenu = onScanMenu,
                 text = state.inputText,
                 canSend = state.canSend,
                 isSending = state.isSending,

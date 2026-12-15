@@ -58,6 +58,9 @@ import com.example.teasteassement.feature.booking.presentation.VoiceBookingBotto
 import com.example.teasteassement.feature.booking.presentation.VoiceBookingUiEvent
 import com.example.teasteassement.feature.booking.presentation.VoiceBookingUiState
 import com.example.teasteassement.feature.booking.presentation.VoiceBookingViewModel
+import com.example.teasteassement.feature.menu.presentation.MenuScannerHost
+import com.example.teasteassement.feature.menu.presentation.MenuScannerUiEvent
+import com.example.teasteassement.feature.menu.presentation.MenuScannerViewModel
 import com.example.teasteassement.feature.chat.presentation.components.AddressRow
 import com.example.teasteassement.feature.chat.presentation.components.DishChips
 import com.example.teasteassement.feature.chat.presentation.components.InfoBox
@@ -78,6 +81,7 @@ fun RestaurantDetailRoute(
     externalLauncher: ExternalLauncher = koinInject(),
     // Also scoped to this entry, so a running AI call survives closing/reopening the sheet.
     voiceBookingViewModel: VoiceBookingViewModel = koinViewModel(),
+    menuScanner: MenuScannerViewModel = koinViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val voiceBookingState by voiceBookingViewModel.uiState.collectAsStateWithLifecycle()
@@ -101,7 +105,9 @@ fun RestaurantDetailRoute(
         snackbarHostState = snackbarHostState,
         voiceBookingState = voiceBookingState,
         onVoiceBookingEvent = voiceBookingViewModel::onEvent,
+        onScanMenu = { name -> menuScanner.onEvent(MenuScannerUiEvent.Open(restaurantName = name)) },
     )
+    MenuScannerHost(menuScanner)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -113,6 +119,7 @@ fun RestaurantDetailScreen(
     modifier: Modifier = Modifier,
     voiceBookingState: VoiceBookingUiState = VoiceBookingUiState(),
     onVoiceBookingEvent: (VoiceBookingUiEvent) -> Unit = {},
+    onScanMenu: (restaurantName: String) -> Unit = {},
 ) {
     val title = (state as? RestaurantDetailUiState.Content)?.restaurant?.name ?: "餐廳詳情"
     Scaffold(
@@ -142,6 +149,7 @@ fun RestaurantDetailScreen(
                     isHoursExpanded = state.isHoursExpanded,
                     onEvent = onEvent,
                     isVoiceBookingAvailable = voiceBookingState.isAvailable,
+                    onScanMenu = { onScanMenu(state.restaurant.name) },
                     onAskAiToBook = {
                         onVoiceBookingEvent(
                             VoiceBookingUiEvent.Open(
@@ -168,6 +176,7 @@ private fun DetailContent(
     onEvent: (RestaurantDetailUiEvent) -> Unit,
     isVoiceBookingAvailable: Boolean,
     onAskAiToBook: () -> Unit,
+    onScanMenu: () -> Unit,
 ) {
     LazyColumn(
         contentPadding = PaddingValues(bottom = 32.dp),
@@ -178,6 +187,13 @@ private fun DetailContent(
         item(key = "header") { HeaderSection(restaurant, onEvent) }
         if (restaurant.weeklyHours.isNotEmpty()) {
             item(key = "hours") { OpeningHoursSection(restaurant, isHoursExpanded, onEvent) }
+        }
+        item(key = "menu") {
+            Section("點菜") {
+                FilledTonalButton(onClick = onScanMenu, modifier = Modifier.fillMaxWidth()) {
+                    Text("📷 影 Menu／幫手點菜")
+                }
+            }
         }
         item(key = "booking") { BookingSection(restaurant.booking, onEvent, isVoiceBookingAvailable, onAskAiToBook) }
         if (restaurant.signatureDishes.isNotEmpty()) {

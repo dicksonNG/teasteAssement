@@ -7,6 +7,7 @@ import com.example.teasteassement.core.network.AppJson
 import com.example.teasteassement.core.network.createHttpClient
 import com.example.teasteassement.feature.booking.di.bookingModule
 import com.example.teasteassement.feature.chat.di.chatModule
+import com.example.teasteassement.feature.menu.di.menuModule
 import com.example.teasteassement.feature.profile.di.profileModule
 import androidx.room.RoomDatabase
 import io.ktor.client.engine.HttpClientEngine
@@ -34,5 +35,5 @@ val coreModule = module {
 }
 
 val appModule = module {
-    includes(coreModule, profileModule, chatModule, bookingModule)
+    includes(coreModule, profileModule, chatModule, bookingModule, menuModule)
 }

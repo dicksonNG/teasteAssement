@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Camera captures for the menu scanner (shared ImagePicker.android.kt). -->
+<paths>
+    <cache-path name="menu_photos" path="menu_photos/" />
+</paths>

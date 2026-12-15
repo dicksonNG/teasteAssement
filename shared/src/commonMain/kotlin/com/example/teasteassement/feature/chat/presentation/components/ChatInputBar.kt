@@ -55,6 +55,7 @@ fun ChatInputBar(
     onTextChange: (String) -> Unit,
     onSend: () -> Unit,
     modifier: Modifier = Modifier,
+    onScanMenu: (() -> Unit)? = null,
 ) {
     Surface(tonalElevation = 3.dp, modifier = modifier.fillMaxWidth()) {
         Row(
@@ -62,6 +63,11 @@ fun ChatInputBar(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            onScanMenu?.let {
+                androidx.compose.material3.IconButton(onClick = it) {
+                    Text("📷", style = MaterialTheme.typography.titleLarge)
+                }
+            }
             OutlinedTextField(
                 value = text,
                 onValueChange = onTextChange,

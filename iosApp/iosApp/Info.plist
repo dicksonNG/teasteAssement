@@ -4,6 +4,10 @@
 <dict>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>食乜好會用相機影低餐牌，等 AI 幫你揀菜同計埋稅同小費。</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>食乜好會讀取你揀嘅餐牌相片，等 AI 幫你點菜。</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>食乜好會用你大概嘅位置搵附近餐廳，同埋計算去餐廳嘅距離。</string>
 	<key>NSCalendarsUsageDescription</key>

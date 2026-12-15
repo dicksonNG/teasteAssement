@@ -18,6 +18,17 @@
             android:name="com.google.android.geo.API_KEY"
             android:value="${MAPS_API_KEY}" />
 
+        <!-- Lets the system camera app write the menu photo into our cache (no CAMERA permission needed). -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/menu_file_paths" />
+        </provider>
+
         <activity
             android:exported="true"
             android:name=".MainActivity">

@@ -39,6 +39,11 @@ internal object GeminiPromptFactory {
             appendLine()
         }
         appendLine("【用戶口味檔案】")
+        append(tasteProfileSummary(profile))
+    }
+
+    /** Cantonese summary of the user's taste profile, shared with the menu scanner prompt. */
+    fun tasteProfileSummary(profile: TasteProfile): String = buildString {
         appendLine("飲食限制：${profile.dietaryRestrictions.joinToString("、") { it.label }.ifEmpty { "冇" }}")
         appendLine("食辣程度：${profile.spicyLevel.label}")
         appendLine("預算（每位，加幣）：${profile.budgetLevel.label}")

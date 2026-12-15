@@ -22,6 +22,15 @@ data class ContentDto(
 @Serializable
 data class PartDto(
     val text: String? = null,
+    /** Image (or other binary) input for multimodal requests. */
+    val inlineData: InlineDataDto? = null,
+)
+
+@Serializable
+data class InlineDataDto(
+    val mimeType: String,
+    /** Base64-encoded bytes. */
+    val data: String,
 )
 
 @Serializable
