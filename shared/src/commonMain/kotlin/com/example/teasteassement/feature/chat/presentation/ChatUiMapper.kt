@@ -3,11 +3,13 @@ package com.example.teasteassement.feature.chat.presentation
 import com.example.teasteassement.feature.chat.domain.model.ChatError
 import com.example.teasteassement.feature.chat.domain.model.ChatMessage
 import com.example.teasteassement.feature.chat.domain.model.MessageAuthor
+import com.example.teasteassement.feature.chat.domain.model.OpeningHoursFormatter
 import com.example.teasteassement.feature.chat.domain.model.RestaurantCardInfo
 import com.example.teasteassement.feature.chat.domain.model.bookingOption
 import kotlin.math.roundToInt
+import kotlin.time.Clock
 
-internal fun ChatMessage.toUi(): ChatMessageUi = ChatMessageUi(
+internal fun ChatMessage.toUi(nowMillis: Long = Clock.System.now().toEpochMilliseconds()): ChatMessageUi = ChatMessageUi(
     id = id,
     isFromUser = author == MessageAuthor.USER,
     text = text,
@@ -29,9 +31,18 @@ internal fun ChatMessage.toUi(): ChatMessageUi = ChatMessageUi(
             thumbnailUrl = r.photoUrls.firstOrNull(),
             mapsLocation = r.mapsLocation,
             bookingUrl = r.bookingOption().url,
+            openStatus = r.openStatusUi(nowMillis),
+            distanceText = r.distanceText,
         )
     },
 )
+
+/** Open/closed badge, hidden once the Places check is older than an hour (it would be stale). */
+internal fun RestaurantCardInfo.openStatusUi(nowMillis: Long): OpenStatusUi? {
+    val open = isOpenNow ?: return null
+    if (!OpeningHoursFormatter.isFresh(openingCheckedAtMillis, nowMillis)) return null
+    return OpenStatusUi(isOpen = open, label = openingStatusText ?: if (open) "營業中" else "休息中")
+}
 
 /** Prefers the real Google rating; falls back to the AI estimate. */
 internal fun RestaurantCardInfo.ratingLabel(): String? =

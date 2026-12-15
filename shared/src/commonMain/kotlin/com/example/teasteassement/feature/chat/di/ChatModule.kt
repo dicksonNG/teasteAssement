@@ -53,6 +53,7 @@ val chatModule = module {
             },
             placesApi = get(),
             ioDispatcher = get(named(AppDispatcher.IO)),
+            clock = get(),
         )
     }
     single { get<AppDatabase>().chatMessageDao() }
@@ -64,6 +65,7 @@ val chatModule = module {
             json = get(),
             clock = get(),
             ioDispatcher = get(named(AppDispatcher.IO)),
+            locationProvider = get(), // platformModule
             mockReplies = if (get<AppConfig>().useMockAiFallback) MockAssistantReplies() else null,
         )
     }

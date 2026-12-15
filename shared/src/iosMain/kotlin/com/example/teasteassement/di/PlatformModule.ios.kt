@@ -8,12 +8,14 @@ import com.example.teasteassement.core.database.APP_DATABASE_NAME
 import com.example.teasteassement.core.database.AppDatabase
 import com.example.teasteassement.core.datastore.TASTE_PROFILE_DATASTORE_FILE
 import com.example.teasteassement.core.datastore.createPreferencesDataStore
+import com.example.teasteassement.core.location.IosLocationProvider
 import com.example.teasteassement.core.platform.ExternalLauncher
 import com.example.teasteassement.core.platform.MapNavigator
 import com.example.teasteassement.feature.booking.domain.repository.BookingCalendar
 import com.example.teasteassement.feature.booking.platform.CalendarLauncher
 import com.example.teasteassement.feature.chat.data.geocoding.PlatformAddressVerifier
 import com.example.teasteassement.feature.chat.domain.repository.AddressVerifier
+import com.example.teasteassement.feature.chat.domain.repository.LocationProvider
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.engine.darwin.Darwin
 import kotlinx.cinterop.ExperimentalForeignApi
@@ -27,6 +29,7 @@ actual val platformModule = module {
     single { MapNavigator() }
     single { ExternalLauncher() }
     single<BookingCalendar> { CalendarLauncher() }
+    single<LocationProvider> { IosLocationProvider() }
     single<AddressVerifier> { PlatformAddressVerifier() }
     single<DataStore<Preferences>> {
         createPreferencesDataStore { "${documentDirectory()}/$TASTE_PROFILE_DATASTORE_FILE" }

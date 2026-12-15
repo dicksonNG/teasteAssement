@@ -48,6 +48,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.teasteassement.core.designsystem.AppIcons
 import com.example.teasteassement.core.designsystem.AppTheme
 import com.example.teasteassement.core.designsystem.CuisinePlaceholder
+import com.example.teasteassement.core.designsystem.DistancePill
+import com.example.teasteassement.core.designsystem.OpenStatusPill
 import com.example.teasteassement.core.designsystem.RestaurantImage
 import com.example.teasteassement.core.platform.ExternalLauncher
 import com.example.teasteassement.core.platform.MapNavigator
@@ -137,6 +139,7 @@ fun RestaurantDetailScreen(
                 )
                 is RestaurantDetailUiState.Content -> DetailContent(
                     restaurant = state.restaurant,
+                    isHoursExpanded = state.isHoursExpanded,
                     onEvent = onEvent,
                     isVoiceBookingAvailable = voiceBookingState.isAvailable,
                     onAskAiToBook = {
@@ -161,6 +164,7 @@ fun RestaurantDetailScreen(
 @Composable
 private fun DetailContent(
     restaurant: RestaurantDetailUi,
+    isHoursExpanded: Boolean,
     onEvent: (RestaurantDetailUiEvent) -> Unit,
     isVoiceBookingAvailable: Boolean,
     onAskAiToBook: () -> Unit,
@@ -172,6 +176,9 @@ private fun DetailContent(
     ) {
         item(key = "map") { MapSection(restaurant) }
         item(key = "header") { HeaderSection(restaurant, onEvent) }
+        if (restaurant.weeklyHours.isNotEmpty()) {
+            item(key = "hours") { OpeningHoursSection(restaurant, isHoursExpanded, onEvent) }
+        }
         item(key = "booking") { BookingSection(restaurant.booking, onEvent, isVoiceBookingAvailable, onAskAiToBook) }
         if (restaurant.signatureDishes.isNotEmpty()) {
             item(key = "dishes") {
@@ -226,6 +233,12 @@ private fun HeaderSection(restaurant: RestaurantDetailUi, onEvent: (RestaurantDe
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        if (restaurant.openStatus != null || restaurant.distanceText != null) {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                restaurant.openStatus?.let { OpenStatusPill(it.isOpen, it.label) }
+                restaurant.distanceText?.let { DistancePill(it) }
+            }
+        }
         val price = listOfNotNull(
             restaurant.priceRange?.let { "每位 $it" },
             restaurant.googlePriceLabel?.let { "Google 價位 $it" },
@@ -244,6 +257,40 @@ private fun HeaderSection(restaurant: RestaurantDetailUi, onEvent: (RestaurantDe
             }
             OutlinedButton(onClick = { onEvent(RestaurantDetailUiEvent.OpenInMapsClicked) }) {
                 Text("喺地圖搵")
+            }
+        }
+    }
+}
+
+@Composable
+private fun OpeningHoursSection(
+    restaurant: RestaurantDetailUi,
+    expanded: Boolean,
+    onEvent: (RestaurantDetailUiEvent) -> Unit,
+) {
+    Section("營業時間") {
+        OutlinedCard(onClick = { onEvent(RestaurantDetailUiEvent.OpeningHoursToggled) }, modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        restaurant.openStatus?.label ?: "撳開睇每日營業時間",
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text(if (expanded) "收埋 ▲" else "展開 ▼", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                }
+                androidx.compose.animation.AnimatedVisibility(visible = expanded) {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        restaurant.weeklyHours.forEach { line ->
+                            Text(line, style = MaterialTheme.typography.bodySmall)
+                        }
+                        Text(
+                            "資料來自 Google，假期或者特別日子可能唔同。",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
             }
         }
     }

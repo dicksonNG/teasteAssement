@@ -49,6 +49,17 @@ data class RestaurantCardInfo(
     /** Local-format phone number from Google Places (never AI-generated). */
     val phoneNumber: String? = null,
     val reviews: List<PlaceReview> = emptyList(),
+    // ---- Opening hours (Google Places) & distance ----
+    /** Null when unknown (no Places data). */
+    val isOpenNow: Boolean? = null,
+    /** e.g. "營業中 · 22:30 打烊", "休息中 · 11:30 開門". */
+    val openingStatusText: String? = null,
+    /** One line per weekday, as Places returns them. */
+    val weeklyHours: List<String> = emptyList(),
+    /** When [isOpenNow] was fetched; the UI hides stale open/closed badges. */
+    val openingCheckedAtMillis: Long? = null,
+    /** "2.4 km · 開車約 6 分鐘", measured from where the user was when they asked. */
+    val distanceText: String? = null,
 ) {
     val hasCoordinates: Boolean get() = latitude != null && longitude != null
 

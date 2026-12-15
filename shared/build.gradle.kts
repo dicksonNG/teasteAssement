@@ -55,6 +55,8 @@ kotlin {
             implementation(libs.koin.android)
             implementation(libs.ktor.client.okhttp)
             implementation(libs.maps.compose)
+            implementation(libs.play.services.location)
+            implementation(libs.androidx.activity.compose) // location permission launcher
         }
         iosMain.dependencies {
             implementation(libs.ktor.client.darwin)

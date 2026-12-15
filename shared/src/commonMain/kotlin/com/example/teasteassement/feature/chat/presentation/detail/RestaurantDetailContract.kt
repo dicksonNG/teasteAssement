@@ -6,7 +6,10 @@ import androidx.compose.runtime.Immutable
 sealed interface RestaurantDetailUiState {
     data object Loading : RestaurantDetailUiState
     data object NotFound : RestaurantDetailUiState
-    data class Content(val restaurant: RestaurantDetailUi) : RestaurantDetailUiState
+    data class Content(
+        val restaurant: RestaurantDetailUi,
+        val isHoursExpanded: Boolean = false,
+    ) : RestaurantDetailUiState
 }
 
 @Immutable
@@ -32,6 +35,9 @@ data class RestaurantDetailUi(
     val mapsLocation: String,
     val hasGoogleData: Boolean,
     val booking: BookingUi,
+    val openStatus: com.example.teasteassement.feature.chat.presentation.OpenStatusUi? = null,
+    val distanceText: String? = null,
+    val weeklyHours: List<String> = emptyList(),
 ) {
     val hasCoordinates: Boolean get() = latitude != null && longitude != null
 }
@@ -60,6 +66,7 @@ sealed interface RestaurantDetailUiEvent {
     data object NavigateClicked : RestaurantDetailUiEvent
     data object BookTableClicked : RestaurantDetailUiEvent
     data object CallToBookClicked : RestaurantDetailUiEvent
+    data object OpeningHoursToggled : RestaurantDetailUiEvent
 }
 
 sealed interface RestaurantDetailUiEffect {

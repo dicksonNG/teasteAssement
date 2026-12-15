@@ -50,6 +50,11 @@ internal fun RestaurantCardJson.toDomain(): RestaurantCardInfo = RestaurantCardI
     websiteUri = websiteUri,
     phoneNumber = phoneNumber,
     reviews = reviews.map { PlaceReview(it.authorName, it.rating, it.text, it.relativeTime) },
+    isOpenNow = isOpenNow,
+    openingStatusText = openingStatusText,
+    weeklyHours = weeklyHours,
+    openingCheckedAtMillis = openingCheckedAtMillis,
+    distanceText = distanceText,
 )
 
 internal fun RestaurantCardInfo.toJson(): RestaurantCardJson = RestaurantCardJson(
@@ -72,4 +77,9 @@ internal fun RestaurantCardInfo.toJson(): RestaurantCardJson = RestaurantCardJso
     websiteUri = websiteUri,
     phoneNumber = phoneNumber,
     reviews = reviews.map { PlaceReviewJson(it.authorName, it.rating, it.text, it.relativeTime) },
+    isOpenNow = isOpenNow,
+    openingStatusText = openingStatusText,
+    weeklyHours = weeklyHours,
+    openingCheckedAtMillis = openingCheckedAtMillis,
+    distanceText = distanceText,
 )

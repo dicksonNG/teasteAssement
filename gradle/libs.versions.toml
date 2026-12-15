@@ -26,6 +26,7 @@ kotlinx-datetime = "0.8.0"
 buildkonfig = "0.24.0"
 coil = "3.6.3"
 mapsCompose = "9.0.1"
+playServicesLocation = "21.4.0"
 navigation = "2.10.0"
 
 [libraries]
@@ -79,6 +80,7 @@ coil-compose = { module = "io.coil-kt.coil3:coil-compose", version.ref = "coil" 
 coil-network-ktor3 = { module = "io.coil-kt.coil3:coil-network-ktor3", version.ref = "coil" }
 # Navigation (JetBrains multiplatform port of Jetpack Navigation Compose)
 navigation-compose = { module = "org.jetbrains.androidx.navigation:navigation-compose", version.ref = "navigation" }
+play-services-location = { module = "com.google.android.gms:play-services-location", version.ref = "playServicesLocation" }
 maps-compose = { module = "com.google.maps.android:maps-compose", version.ref = "mapsCompose" }
 
 [plugins]

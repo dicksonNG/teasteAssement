@@ -22,6 +22,8 @@ import com.example.teasteassement.feature.chat.domain.model.ChatMessage
 import com.example.teasteassement.feature.chat.domain.model.MessageAuthor
 import com.example.teasteassement.feature.chat.domain.model.RestaurantCardInfo
 import com.example.teasteassement.feature.chat.domain.repository.ChatRepository
+import com.example.teasteassement.feature.chat.domain.model.GeoPoint
+import com.example.teasteassement.feature.chat.domain.repository.LocationProvider
 import com.example.teasteassement.feature.chat.domain.repository.RestaurantEnricher
 import com.example.teasteassement.feature.profile.domain.model.TasteProfile
 import io.ktor.client.plugins.HttpRequestTimeoutException
@@ -34,6 +36,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlin.coroutines.cancellation.CancellationException
@@ -46,6 +49,7 @@ class ChatRepositoryImpl(
     private val json: Json,
     private val clock: Clock,
     private val ioDispatcher: CoroutineDispatcher,
+    private val locationProvider: LocationProvider? = null,
     /** Non-null only in debug builds: sample replies when Gemini is busy/unreachable. */
     private val mockReplies: MockAssistantReplies? = null,
 ) : ChatRepository {
@@ -64,11 +68,12 @@ class ChatRepositoryImpl(
 
             suspendRunCatching {
                 val history = dao.getRecent(CONTEXT_WINDOW)
-                val reply = fetchReply(text, history, profile)
+                val userLocation = currentLocationOrNull()
+                val reply = fetchReply(text, history, profile, userLocation)
                 // Verify every suggestion in parallel before persisting (never throws).
                 val restaurants = coroutineScope {
                     reply.restaurants
-                        .map { suggestion -> async { restaurantEnricher.enrich(suggestion.toDomain()) } }
+                        .map { suggestion -> async { restaurantEnricher.enrich(suggestion.toDomain(), userLocation) } }
                         .awaitAll()
                 }
                 val assistant = newMessage(
@@ -94,9 +99,14 @@ class ChatRepositoryImpl(
 
     override suspend fun clearHistory() = withContext(ioDispatcher) { dao.clearAll() }
 
-    private fun buildRequest(history: List<ChatMessageEntity>, profile: TasteProfile) =
+    /** Location is a nice-to-have: never wait long for it, never fail because of it. */
+    private suspend fun currentLocationOrNull(): GeoPoint? = withTimeoutOrNull(LOCATION_TIMEOUT_MILLIS) {
+        suspendRunCatching { locationProvider?.getCurrentLocation() }.getOrNull()
+    }
+
+    private fun buildRequest(history: List<ChatMessageEntity>, profile: TasteProfile, userLocation: GeoPoint?) =
         GenerateContentRequest(
-            systemInstruction = ContentDto(parts = listOf(PartDto(GeminiPromptFactory.systemInstruction(profile)))),
+            systemInstruction = ContentDto(parts = listOf(PartDto(GeminiPromptFactory.systemInstruction(profile, userLocation)))),
             contents = history.map { entity ->
                 ContentDto(
                     role = if (entity.author == MessageAuthor.USER.name) ROLE_USER else ROLE_MODEL,
@@ -114,8 +124,9 @@ class ChatRepositoryImpl(
         userText: String,
         history: List<ChatMessageEntity>,
         profile: TasteProfile,
+        userLocation: GeoPoint?,
     ): AssistantReplyDto = try {
-        geminiApi.generateContent(buildRequest(history, profile)).parseReply()
+        geminiApi.generateContent(buildRequest(history, profile, userLocation)).parseReply()
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
@@ -174,6 +185,7 @@ class ChatRepositoryImpl(
 
     private companion object {
         const val CONTEXT_WINDOW = 20
+        const val LOCATION_TIMEOUT_MILLIS = 4_000L
         const val ROLE_USER = "user"
         const val ROLE_MODEL = "model"
     }

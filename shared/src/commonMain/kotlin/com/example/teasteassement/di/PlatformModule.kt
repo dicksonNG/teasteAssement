@@ -10,6 +10,7 @@ import org.koin.core.module.Module
  * - `MapNavigator`
  * - `ExternalLauncher` (browser / dialer)
  * - `BookingCalendar` (CalendarLauncher: Intent / EventKit)
+ * - `LocationProvider` (Fused location / CoreLocation)
  * - `AddressVerifier` (Geocoder / CLGeocoder)
  */
 expect val platformModule: Module

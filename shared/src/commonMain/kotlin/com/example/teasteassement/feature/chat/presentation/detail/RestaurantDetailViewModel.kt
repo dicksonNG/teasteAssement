@@ -7,16 +7,21 @@ import com.example.teasteassement.feature.chat.domain.model.RestaurantCardInfo
 import com.example.teasteassement.feature.chat.domain.model.bookingOption
 import com.example.teasteassement.feature.chat.domain.model.dialablePhoneNumber
 import com.example.teasteassement.feature.chat.domain.usecase.GetRestaurantDetailUseCase
+import com.example.teasteassement.feature.chat.presentation.openStatusUi
 import com.example.teasteassement.feature.chat.presentation.ratingLabel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlin.time.Clock
 
 class RestaurantDetailViewModel(
     messageId: Long,
@@ -30,11 +35,13 @@ class RestaurantDetailViewModel(
     /** Latest domain model: booking links/numbers are derived from it, not from UI strings. */
     private var restaurant: RestaurantCardInfo? = null
 
-    val uiState: StateFlow<RestaurantDetailUiState> = getRestaurantDetail(messageId, index)
-        .map<RestaurantCardInfo?, RestaurantDetailUiState> { restaurant ->
-            this.restaurant = restaurant
-            restaurant?.let { RestaurantDetailUiState.Content(it.toDetailUi()) } ?: RestaurantDetailUiState.NotFound
-        }
+    private val isHoursExpanded = MutableStateFlow(false)
+
+    val uiState: StateFlow<RestaurantDetailUiState> = combine(getRestaurantDetail(messageId, index), isHoursExpanded) { restaurant, expanded ->
+        this.restaurant = restaurant
+        restaurant?.let { RestaurantDetailUiState.Content(it.toDetailUi(), isHoursExpanded = expanded) }
+            ?: RestaurantDetailUiState.NotFound
+    }
         .catch { emit(RestaurantDetailUiState.NotFound) }
         .stateIn(
             scope = viewModelScope,
@@ -45,6 +52,10 @@ class RestaurantDetailViewModel(
     fun onEvent(event: RestaurantDetailUiEvent) {
         val restaurant = (uiState.value as? RestaurantDetailUiState.Content)?.restaurant
         val effect = when (event) {
+            RestaurantDetailUiEvent.OpeningHoursToggled -> {
+                isHoursExpanded.update { !it }
+                null
+            }
             RestaurantDetailUiEvent.BackClicked -> RestaurantDetailUiEffect.NavigateBack
             RestaurantDetailUiEvent.OpenInMapsClicked -> restaurant?.let {
                 RestaurantDetailUiEffect.OpenMap(it.name, it.mapsLocation)
@@ -96,6 +107,9 @@ private fun RestaurantCardInfo.toDetailUi(): RestaurantDetailUi = RestaurantDeta
     mapsLocation = mapsLocation,
     hasGoogleData = googleRating != null || googlePriceLevel != null || photoUrls.isNotEmpty() || reviews.isNotEmpty(),
     booking = toBookingUi(),
+    openStatus = openStatusUi(Clock.System.now().toEpochMilliseconds()),
+    distanceText = distanceText,
+    weeklyHours = weeklyHours,
 )
 
 internal fun RestaurantCardInfo.toBookingUi(): BookingUi = when (bookingOption()) {

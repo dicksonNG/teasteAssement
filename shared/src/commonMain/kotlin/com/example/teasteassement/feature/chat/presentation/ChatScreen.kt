@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.teasteassement.core.designsystem.AppIcons
 import com.example.teasteassement.core.designsystem.AppTheme
+import com.example.teasteassement.core.location.RequestLocationPermission
 import com.example.teasteassement.core.platform.ExternalLauncher
 import com.example.teasteassement.core.platform.MapNavigator
 import com.example.teasteassement.core.presentation.ObserveAsEffects
@@ -60,6 +61,9 @@ fun ChatRoute(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
+
+    // Ask once for "while in use" location so 附近 questions and distances work; denying is fine.
+    RequestLocationPermission()
 
     ObserveAsEffects(viewModel.effects) { effect ->
         when (effect) {

@@ -39,6 +39,8 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.teasteassement.core.designsystem.AppIcons
+import com.example.teasteassement.core.designsystem.DistancePill
+import com.example.teasteassement.core.designsystem.OpenStatusPill
 import com.example.teasteassement.core.designsystem.RestaurantImage
 import com.example.teasteassement.feature.chat.presentation.RestaurantCardUi
 
@@ -46,6 +48,7 @@ import com.example.teasteassement.feature.chat.presentation.RestaurantCardUi
  * Tapping the card (or a verified address) opens the detail screen; the chevron
  * expands inline details (why it suits you, what diners love, open-in-maps).
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun RestaurantCard(
     card: RestaurantCardUi,
@@ -91,6 +94,16 @@ fun RestaurantCard(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
+                }
+            }
+
+            if (card.openStatus != null || card.distanceText != null) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    card.openStatus?.let { OpenStatusPill(it.isOpen, it.label) }
+                    card.distanceText?.let { DistancePill(it) }
                 }
             }
 

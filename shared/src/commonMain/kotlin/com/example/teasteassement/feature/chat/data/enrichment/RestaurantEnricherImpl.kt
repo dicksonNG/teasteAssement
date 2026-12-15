@@ -3,8 +3,12 @@ package com.example.teasteassement.feature.chat.data.enrichment
 import com.example.teasteassement.core.common.suspendRunCatching
 import com.example.teasteassement.feature.chat.data.geocoding.MetroVancouverBounds
 import com.example.teasteassement.feature.chat.data.remote.places.GooglePlacesApi
+import com.example.teasteassement.feature.chat.data.remote.places.OpeningHoursDto
 import com.example.teasteassement.feature.chat.data.remote.places.PlaceDto
 import com.example.teasteassement.feature.chat.domain.model.GeoPoint
+import com.example.teasteassement.feature.chat.domain.model.OpeningHoursFormatter
+import com.example.teasteassement.feature.chat.domain.model.calculateDistanceKm
+import com.example.teasteassement.feature.chat.domain.model.formatDistanceAndDriveTime
 import com.example.teasteassement.feature.chat.domain.model.PlaceReview
 import com.example.teasteassement.feature.chat.domain.model.RestaurantCardInfo
 import com.example.teasteassement.feature.chat.domain.repository.AddressVerifier
@@ -15,7 +19,10 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.datetime.TimeZone
 import kotlin.math.roundToInt
+import kotlin.time.Clock
+import kotlin.time.Instant
 
 /**
  * 1. Google Places (if a key is configured): real coordinates, formatted address,
@@ -27,21 +34,53 @@ class RestaurantEnricherImpl(
     private val addressVerifier: AddressVerifier,
     private val placesApi: GooglePlacesApi,
     private val ioDispatcher: CoroutineDispatcher,
+    private val clock: Clock = Clock.System,
+    private val timeZone: TimeZone = TimeZone.currentSystemDefault(),
 ) : RestaurantEnricher {
 
-    override suspend fun enrich(restaurant: RestaurantCardInfo): RestaurantCardInfo =
+    override suspend fun enrich(restaurant: RestaurantCardInfo, userLocation: GeoPoint?): RestaurantCardInfo =
         withContext(ioDispatcher) {
-            withTimeoutOrNull(ENRICH_TIMEOUT_MILLIS) {
-                val viaPlaces = if (placesApi.isEnabled) {
+            // Separate budgets: a hanging Places call must not starve the geocoder fallback.
+            val viaPlaces = if (placesApi.isEnabled) {
+                withTimeoutOrNull(PLACES_TIMEOUT_MILLIS) {
                     suspendRunCatching { enrichWithPlaces(restaurant) }
                         .onFailure { println("RestaurantEnricher: Places lookup failed: ${it.message?.take(160)}") }
                         .getOrNull()
-                } else {
-                    null
-                }
-                viaPlaces ?: enrichWithGeocoder(restaurant)
-            } ?: restaurant
+                } ?: null.also { println("RestaurantEnricher: Places unavailable for ${restaurant.name}; using geocoder") }
+            } else {
+                null
+            }
+            val enriched = viaPlaces
+                ?: withTimeoutOrNull(GEOCODER_TIMEOUT_MILLIS) { enrichWithGeocoder(restaurant) }
+                ?: restaurant
+            enriched.withDistanceFrom(userLocation)
         }
+
+    private fun RestaurantCardInfo.withDistanceFrom(user: GeoPoint?): RestaurantCardInfo {
+        val lat = latitude ?: return this
+        val lng = longitude ?: return this
+        if (user == null) return this
+        return copy(distanceText = formatDistanceAndDriveTime(calculateDistanceKm(user, GeoPoint(lat, lng))))
+    }
+
+    private fun RestaurantCardInfo.withOpeningHours(hours: OpeningHoursDto?): RestaurantCardInfo {
+        val openNow = hours?.openNow ?: return copy(weeklyHours = hours?.weekdayDescriptions.orEmpty())
+        val now = clock.now()
+        return copy(
+            isOpenNow = openNow,
+            openingStatusText = OpeningHoursFormatter.statusText(
+                isOpenNow = openNow,
+                nextCloseTime = hours.nextCloseTime?.toInstantOrNull(),
+                nextOpenTime = hours.nextOpenTime?.toInstantOrNull(),
+                now = now,
+                timeZone = timeZone,
+            ),
+            weeklyHours = hours.weekdayDescriptions,
+            openingCheckedAtMillis = now.toEpochMilliseconds(),
+        )
+    }
+
+    private fun String.toInstantOrNull(): Instant? = runCatching { Instant.parse(this) }.getOrNull()
 
     private suspend fun enrichWithPlaces(restaurant: RestaurantCardInfo): RestaurantCardInfo? {
         val query = "${restaurant.name}, ${restaurant.address ?: restaurant.district}, BC"
@@ -72,7 +111,7 @@ class RestaurantEnricherImpl(
                     relativeTime = review.relativePublishTimeDescription,
                 )
             },
-        )
+        ).withOpeningHours(place.currentOpeningHours)
     }
 
     private suspend fun resolvePhotos(place: PlaceDto): List<String> = coroutineScope {
@@ -113,7 +152,8 @@ class RestaurantEnricherImpl(
     }
 
     private companion object {
-        const val ENRICH_TIMEOUT_MILLIS = 10_000L
+        const val PLACES_TIMEOUT_MILLIS = 6_000L
+        const val GEOCODER_TIMEOUT_MILLIS = 5_000L
         const val MAX_PHOTOS = 5
         const val MAX_REVIEWS = 3
     }

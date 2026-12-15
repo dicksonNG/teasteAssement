@@ -28,6 +28,11 @@ data class RestaurantCardJson(
     val websiteUri: String? = null,
     val phoneNumber: String? = null,
     val reviews: List<PlaceReviewJson> = emptyList(),
+    val isOpenNow: Boolean? = null,
+    val openingStatusText: String? = null,
+    val weeklyHours: List<String> = emptyList(),
+    val openingCheckedAtMillis: Long? = null,
+    val distanceText: String? = null,
 )
 
 @Serializable

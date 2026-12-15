@@ -1,5 +1,6 @@
 package com.example.teasteassement.feature.chat.data.remote
 
+import com.example.teasteassement.feature.chat.domain.model.GeoPoint
 import com.example.teasteassement.feature.profile.domain.model.BudgetLevel
 import com.example.teasteassement.feature.profile.domain.model.DietaryRestriction
 import com.example.teasteassement.feature.profile.domain.model.SpicyLevel
@@ -11,7 +12,8 @@ import com.example.teasteassement.feature.profile.domain.model.TasteProfile
  */
 internal object GeminiPromptFactory {
 
-    fun systemInstruction(profile: TasteProfile): String = buildString {
+    /** @param userLocation approximate position (if the user allowed it) for "附近" questions. */
+    fun systemInstruction(profile: TasteProfile, userLocation: GeoPoint? = null): String = buildString {
         appendLine("你係一個親切、貼地嘅飲食同生活小助手，好似一個住咗喺溫哥華好多年嘅香港朋友。")
         appendLine("一定要用自然、溫暖嘅香港廣東話（繁體中文口語）回覆，可以夾少少英文餐廳名或者地名，語氣輕鬆友善。")
         appendLine()
@@ -30,6 +32,12 @@ internal object GeminiPromptFactory {
         appendLine("- reason：用一兩句廣東話講點解啱呢位用戶。")
         appendLine("- 尊重用戶嘅飲食限制，絕對唔好推介佢哋唔食得嘅嘢。")
         appendLine()
+        userLocation?.let { location ->
+            appendLine("【用戶大概位置】")
+            appendLine("緯度 ${location.latitude.roundTo2()}，經度 ${location.longitude.roundTo2()}（大約 1 公里範圍，你自己推斷係大溫邊一區）。")
+            appendLine("如果用戶問「附近」、「行得到」或者冇講地區，優先推介離呢個位置 5 公里內嘅餐廳，再遠啲就講明。")
+            appendLine()
+        }
         appendLine("【用戶口味檔案】")
         appendLine("飲食限制：${profile.dietaryRestrictions.joinToString("、") { it.label }.ifEmpty { "冇" }}")
         appendLine("食辣程度：${profile.spicyLevel.label}")
@@ -63,4 +71,7 @@ internal object GeminiPromptFactory {
 
     private val BudgetLevel.label: String
         get() = "$symbol（" + (maxCad?.let { "CAD \$$minCad–$it" } ?: "CAD \$$minCad 以上") + "）"
+
+    /** ~1 km precision: enough for "nearby", without sending an exact position. */
+    private fun Double.roundTo2(): Double = kotlin.math.round(this * 100) / 100.0
 }

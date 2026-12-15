@@ -38,6 +38,7 @@ data class PlaceDto(
     val websiteUri: String? = null,
     /** e.g. "(604) 555-0123". */
     val nationalPhoneNumber: String? = null,
+    val currentOpeningHours: OpeningHoursDto? = null,
     val photos: List<PlacePhotoDto> = emptyList(),
     val reviews: List<PlaceReviewDto> = emptyList(),
 )
@@ -59,6 +60,16 @@ data class PlaceReviewDto(
 
 @Serializable
 data class AuthorAttributionDto(val displayName: String? = null)
+
+@Serializable
+data class OpeningHoursDto(
+    val openNow: Boolean? = null,
+    /** e.g. "星期一: 11:30–22:00" (localised by languageCode). */
+    val weekdayDescriptions: List<String> = emptyList(),
+    /** RFC 3339 UTC, e.g. "2026-12-15T06:30:00Z". */
+    val nextCloseTime: String? = null,
+    val nextOpenTime: String? = null,
+)
 
 @Serializable
 data class PhotoMediaResponse(val photoUri: String? = null)

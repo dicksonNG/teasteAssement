@@ -1,0 +1,49 @@
+package com.example.teasteassement.core.designsystem
+
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+
+/** Green 「營業中」 / red 「休息中」 pill. */
+@Composable
+fun OpenStatusPill(isOpen: Boolean, text: String, modifier: Modifier = Modifier) {
+    val dark = isSystemInDarkTheme()
+    val (container, content) = if (isOpen) {
+        if (dark) Color(0xFF1E4D2B) to Color(0xFFB8F0C4) else Color(0xFFD7F5DE) to Color(0xFF0D5C26)
+    } else {
+        MaterialTheme.colorScheme.errorContainer to MaterialTheme.colorScheme.onErrorContainer
+    }
+    Pill(text = (if (isOpen) "🟢 " else "🔴 ") + text, container = container, content = content, modifier = modifier)
+}
+
+/** 「📍 2.4 km · 開車約 6 分鐘」 pill. */
+@Composable
+fun DistancePill(text: String, modifier: Modifier = Modifier) {
+    Pill(
+        text = "📍 $text",
+        container = MaterialTheme.colorScheme.surfaceVariant,
+        content = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = modifier,
+    )
+}
+
+@Composable
+private fun Pill(text: String, container: Color, content: Color, modifier: Modifier) {
+    Surface(color = container, contentColor = content, shape = RoundedCornerShape(50), modifier = modifier) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelMedium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+        )
+    }
+}

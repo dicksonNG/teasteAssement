@@ -4,6 +4,8 @@
 <dict>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>食乜好會用你大概嘅位置搵附近餐廳，同埋計算去餐廳嘅距離。</string>
 	<key>NSCalendarsUsageDescription</key>
 	<string>食乜好會將你經 AI 訂好嘅餐廳訂位加入日曆，方便提你準時赴約。</string>
 	<key>NSCalendarsWriteOnlyAccessUsageDescription</key>

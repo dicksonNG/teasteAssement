@@ -62,7 +62,13 @@ data class RestaurantCardUi(
     val mapsLocation: String,
     /** Official website, or an OpenTable search that always exists (see BookingOption). */
     val bookingUrl: String,
+    /** Only set while the Places check is fresh (see OpeningHoursFormatter.isFresh). */
+    val openStatus: OpenStatusUi? = null,
+    val distanceText: String? = null,
 )
+
+@Immutable
+data class OpenStatusUi(val isOpen: Boolean, val label: String)
 
 sealed interface ChatUiEvent {
     data class InputChanged(val text: String) : ChatUiEvent
