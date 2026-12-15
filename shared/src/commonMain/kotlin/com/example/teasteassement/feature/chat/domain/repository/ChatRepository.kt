@@ -13,7 +13,12 @@ interface ChatRepository {
      * Persists the user's [text], asks the AI for a reply personalised by [profile],
      * persists the reply and returns it. Failures are returned as [com.example.teasteassement.feature.chat.domain.model.ChatError].
      */
-    suspend fun sendMessage(text: String, profile: TasteProfile): Result<ChatMessage>
+    /**
+     * Sends [text] to the AI and stores the reply.
+     * @param isRetry `true` when re-asking after a failure: the user's message is already stored,
+     *   so it must not be saved (and shown) a second time.
+     */
+    suspend fun sendMessage(text: String, profile: TasteProfile, isRetry: Boolean = false): Result<ChatMessage>
 
     /** The [index]-th restaurant of message [messageId]; emits `null` if it no longer exists. */
     fun observeRestaurant(messageId: Long, index: Int): Flow<RestaurantCardInfo?>

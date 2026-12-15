@@ -26,20 +26,22 @@ class FakeChatRepository : ChatRepository {
     var sendGate: CompletableDeferred<Unit>? = null
 
     val sentRequests = mutableListOf<Pair<String, TasteProfile>>()
+    val retryFlags = mutableListOf<Boolean>()
     var clearCalls = 0
         private set
 
     override fun observeChatHistory(): Flow<List<ChatMessage>> = messages
 
-    override suspend fun sendMessage(text: String, profile: TasteProfile): Result<ChatMessage> {
+    override suspend fun sendMessage(text: String, profile: TasteProfile, isRetry: Boolean): Result<ChatMessage> {
         sentRequests += text to profile
+        retryFlags += isRetry
         sendGate?.await()
 
         nextFailure?.let { error ->
             nextFailure = null
             return Result.failure(error)
         }
-        add(MessageAuthor.USER, text)
+        if (!isRetry) add(MessageAuthor.USER, text)
         val reply = add(MessageAuthor.ASSISTANT, "收到：$text", replyRestaurants)
         return Result.success(reply)
     }

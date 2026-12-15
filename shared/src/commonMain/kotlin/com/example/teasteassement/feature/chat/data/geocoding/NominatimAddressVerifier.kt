@@ -1,5 +1,6 @@
 package com.example.teasteassement.feature.chat.data.geocoding
 
+import com.example.teasteassement.core.common.AppLog
 import com.example.teasteassement.core.common.suspendRunCatching
 import com.example.teasteassement.feature.chat.domain.model.GeoMatch
 import com.example.teasteassement.feature.chat.domain.model.GeoPoint
@@ -50,7 +51,7 @@ class NominatimAddressVerifier(
                 )
                 parameter("bounded", 1)
             }.body<List<NominatimResult>>()
-        }.onFailure { println("NominatimAddressVerifier: lookup failed: ${it.message?.take(120)}") }
+        }.onFailure { AppLog.d("NominatimAddressVerifier: lookup failed: ${it.message?.take(120)}") }
             .getOrNull()
             ?.firstOrNull()
             ?.let { result ->
@@ -62,7 +63,7 @@ class NominatimAddressVerifier(
                     null
                 }
             }
-            .also { println("NominatimAddressVerifier: '$query' -> ${it ?: "no match"}") }
+            .also { AppLog.d("NominatimAddressVerifier: '$query' -> ${it ?: "no match"}") }
     }
 
     @Serializable

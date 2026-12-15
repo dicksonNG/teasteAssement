@@ -78,6 +78,7 @@ class ChatViewModel(
                 ChatUiEffect.NavigateToRestaurant(event.restaurant.messageId, event.restaurant.index),
             )
             ChatUiEvent.ErrorDismissed -> localState.update { it.copy(sendStatus = SendStatus.Idle) }
+            ChatUiEvent.RetryClicked -> retry()
             ChatUiEvent.ClearChatClicked -> localState.update { it.copy(showClearConfirmation = true) }
             ChatUiEvent.ClearChatDismissed -> localState.update { it.copy(showClearConfirmation = false) }
             ChatUiEvent.ClearChatConfirmed -> clearChat()
@@ -91,13 +92,30 @@ class ChatViewModel(
         if (trimmed.isEmpty() || localState.value.sendStatus == SendStatus.Sending) return
 
         localState.update { it.copy(inputText = "", sendStatus = SendStatus.Sending) }
+        request(trimmed, isRetry = false)
+    }
+
+    /** Re-asks the AI for the failed message without saving the user's bubble twice; keeps any new typing. */
+    private fun retry() {
+        val text = (localState.value.sendStatus as? SendStatus.Error)?.retryText ?: return
+        localState.update { it.copy(sendStatus = SendStatus.Sending) }
+        request(text, isRetry = true)
+    }
+
+    private fun request(trimmed: String, isRetry: Boolean) {
         viewModelScope.launch {
-            sendMessage(trimmed)
+            sendMessage(trimmed, isRetry)
                 .onSuccess { localState.update { it.copy(sendStatus = SendStatus.Idle) } }
                 .onFailure { error ->
                     localState.update { state ->
                         state.copy(
-                            sendStatus = SendStatus.Error(error.toUserMessage()),
+                            sendStatus = SendStatus.Error(
+                                message = error.toUserMessage(),
+                                // Nothing was stored without a key / for blank text, so retrying can't help.
+                                retryText = trimmed.takeUnless {
+                                    error is ChatError.MissingApiKey || error is ChatError.EmptyMessage
+                                },
+                            ),
                             // The message was never stored, so give the text back to the user.
                             inputText = if (error is ChatError.MissingApiKey) trimmed else state.inputText,
                         )

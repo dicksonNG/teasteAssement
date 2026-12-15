@@ -11,10 +11,10 @@ class SendMessageUseCase(
     private val chatRepository: ChatRepository,
     private val tasteProfileRepository: TasteProfileRepository,
 ) {
-    suspend operator fun invoke(text: String): Result<ChatMessage> {
+    suspend operator fun invoke(text: String, isRetry: Boolean = false): Result<ChatMessage> {
         val trimmed = text.trim()
         if (trimmed.isEmpty()) return Result.failure(ChatError.EmptyMessage)
         val profile = tasteProfileRepository.observeTasteProfile().first()
-        return chatRepository.sendMessage(trimmed, profile)
+        return chatRepository.sendMessage(trimmed, profile, isRetry)
     }
 }

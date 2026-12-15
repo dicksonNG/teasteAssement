@@ -1,5 +1,6 @@
 package com.example.teasteassement.feature.chat.data.repository
 
+import com.example.teasteassement.core.common.AppLog
 import com.example.teasteassement.core.common.suspendRunCatching
 import com.example.teasteassement.feature.chat.data.local.ChatMessageDao
 import com.example.teasteassement.feature.chat.data.local.ChatMessageEntity
@@ -59,12 +60,12 @@ class ChatRepositoryImpl(
             .map { entities -> entities.map { it.toDomain(json) } }
             .flowOn(ioDispatcher)
 
-    override suspend fun sendMessage(text: String, profile: TasteProfile): Result<ChatMessage> =
+    override suspend fun sendMessage(text: String, profile: TasteProfile, isRetry: Boolean): Result<ChatMessage> =
         withContext(ioDispatcher) {
             if (!geminiApi.hasApiKey) return@withContext Result.failure(ChatError.MissingApiKey)
 
             // Persist the user's message first so it shows immediately and survives failures.
-            dao.insert(newMessage(MessageAuthor.USER, text).toEntity(json))
+            if (!isRetry) dao.insert(newMessage(MessageAuthor.USER, text).toEntity(json))
 
             suspendRunCatching {
                 val history = dao.getRecent(CONTEXT_WINDOW)
@@ -86,7 +87,7 @@ class ChatRepositoryImpl(
             }.fold(
                 onSuccess = { Result.success(it) },
                 onFailure = {
-                    println("ChatRepository: sendMessage failed: $it")
+                    AppLog.d("ChatRepository: sendMessage failed: $it")
                     Result.failure(it.toChatError())
                 },
             )
@@ -132,7 +133,7 @@ class ChatRepositoryImpl(
     } catch (e: Exception) {
         // Only capacity/connectivity failures fall back; config errors (bad key/model) still surface.
         val mock = mockReplies?.takeIf { e.toChatError() is ChatError.Network } ?: throw e
-        println("ChatRepository: Gemini unavailable (${e::class.simpleName}); serving DEBUG mock reply")
+        AppLog.d("ChatRepository: Gemini unavailable (${e::class.simpleName}); serving DEBUG mock reply")
         mock.replyFor(userText)
     }
 

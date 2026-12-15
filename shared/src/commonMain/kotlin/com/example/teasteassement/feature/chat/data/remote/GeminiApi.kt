@@ -1,5 +1,6 @@
 package com.example.teasteassement.feature.chat.data.remote
 
+import com.example.teasteassement.core.common.AppLog
 import com.example.teasteassement.feature.chat.data.remote.dto.GenerateContentRequest
 import com.example.teasteassement.feature.chat.data.remote.dto.GenerateContentResponse
 import io.ktor.client.HttpClient
@@ -42,13 +43,13 @@ class GeminiApi(
         val fallback = config.fallbackModel
         if (fallback.isBlank() || fallback == config.model) throw primaryError
 
-        println("GeminiApi: ${config.model} unavailable (${primaryError::class.simpleName}); trying fallback $fallback")
+        AppLog.d("GeminiApi: ${config.model} unavailable (${primaryError::class.simpleName}); trying fallback $fallback")
         return try {
             post(fallback, request, config.fallbackTimeoutMillis)
         } catch (e: CancellationException) {
             throw e
         } catch (fallbackError: Exception) {
-            println("GeminiApi: fallback $fallback failed: ${fallbackError.message?.take(200)}")
+            AppLog.d("GeminiApi: fallback $fallback failed: ${fallbackError.message?.take(200)}")
             throw primaryError
         }
     }
@@ -62,7 +63,7 @@ class GeminiApi(
                 val delayMillis = config.retryDelaysMillis.getOrNull(attempt)
                 if (e.response.status !in RetryableStatuses || delayMillis == null) throw e
                 attempt++
-                println("GeminiApi: $model returned ${e.response.status.value}; retry $attempt in ${delayMillis}ms")
+                AppLog.d("GeminiApi: $model returned ${e.response.status.value}; retry $attempt in ${delayMillis}ms")
                 delay(delayMillis)
             }
         }

@@ -142,6 +142,7 @@ fun ChatScreen(
                 ErrorBanner(
                     message = state.errorMessage.orEmpty(),
                     onDismiss = { onEvent(ChatUiEvent.ErrorDismissed) },
+                    onRetry = if (state.canRetry) ({ onEvent(ChatUiEvent.RetryClicked) }) else null,
                 )
             }
 

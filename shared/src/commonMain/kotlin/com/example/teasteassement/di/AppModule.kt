@@ -1,5 +1,6 @@
 package com.example.teasteassement.di
 
+import com.example.teasteassement.core.config.AppConfig
 import com.example.teasteassement.core.database.AppDatabase
 import com.example.teasteassement.core.database.buildAppDatabase
 import com.example.teasteassement.core.di.AppDispatcher
@@ -25,7 +26,9 @@ val coreModule = module {
     single<CoroutineDispatcher>(named(AppDispatcher.DEFAULT)) { Dispatchers.Default }
     single<Json> { AppJson }
     single<Clock> { Clock.System }
-    single { createHttpClient(engine = get<HttpClientEngine>(), json = get()) }
+    single {
+        createHttpClient(engine = get<HttpClientEngine>(), json = get(), enableLogging = get<AppConfig>().debugLogging)
+    }
     single<AppDatabase> {
         buildAppDatabase(
             builder = get<RoomDatabase.Builder<AppDatabase>>(),

@@ -6,4 +6,6 @@ data class AppConfig(
     val useMockAiFallback: Boolean,
     /** Debug builds only: use OpenStreetMap geocoding when the platform geocoder is missing. */
     val useOsmGeocoderFallback: Boolean = useMockAiFallback,
+    /** Debug builds only: print diagnostic logs (never API keys) to logcat / Xcode console. */
+    val debugLogging: Boolean = useMockAiFallback,
 )

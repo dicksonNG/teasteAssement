@@ -15,7 +15,12 @@ import androidx.compose.ui.unit.dp
 import com.example.teasteassement.core.designsystem.AppIcons
 
 @Composable
-fun ErrorBanner(message: String, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
+fun ErrorBanner(
+    message: String,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+    onRetry: (() -> Unit)? = null,
+) {
     Surface(
         color = MaterialTheme.colorScheme.errorContainer,
         contentColor = MaterialTheme.colorScheme.onErrorContainer,
@@ -26,6 +31,9 @@ fun ErrorBanner(message: String, onDismiss: () -> Unit, modifier: Modifier = Mod
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(message, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+            if (onRetry != null) {
+                androidx.compose.material3.TextButton(onClick = onRetry) { Text("再試一次") }
+            }
             IconButton(onClick = onDismiss) { Icon(AppIcons.Close, contentDescription = "關閉") }
         }
     }

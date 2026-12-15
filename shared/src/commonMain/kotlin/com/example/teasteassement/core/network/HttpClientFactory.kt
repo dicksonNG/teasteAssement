@@ -22,7 +22,11 @@ val AppJson: Json = Json {
 }
 
 /** Builds the shared [HttpClient]; the platform supplies the [engine] (OkHttp / Darwin). */
-fun createHttpClient(engine: HttpClientEngine, json: Json = AppJson): HttpClient =
+/**
+ * @param enableLogging debug builds only: logs method, URL and status (INFO never logs headers,
+ *   so API keys stay out of logs). Release builds log nothing.
+ */
+fun createHttpClient(engine: HttpClientEngine, json: Json = AppJson, enableLogging: Boolean = false): HttpClient =
     HttpClient(engine) {
         expectSuccess = true
         install(ContentNegotiation) { json(json) }
@@ -31,7 +35,7 @@ fun createHttpClient(engine: HttpClientEngine, json: Json = AppJson): HttpClient
             connectTimeoutMillis = 15_000
             socketTimeoutMillis = 60_000
         }
-        install(Logging) {
+        if (enableLogging) install(Logging) {
             // SIMPLE prints to stdout (logcat / Xcode console); the default SLF4J
             // logger has no provider on Android. INFO excludes headers, so the
             // API key never reaches logs.

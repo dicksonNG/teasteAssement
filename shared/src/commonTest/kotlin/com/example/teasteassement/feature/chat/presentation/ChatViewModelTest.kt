@@ -139,6 +139,37 @@ class ChatViewModelTest {
         assertNull(viewModel.uiState.value.errorMessage)
     }
 
+    /** Regression-style: 「再試一次」 must re-ask the same text WITHOUT storing the user's bubble twice. */
+    @Test
+    fun retryReAsksTheFailedMessageWithoutDuplicatingIt() = runTest {
+        chatRepository.nextFailure = ChatError.Network(Exception("503"), isServerBusy = true)
+        val viewModel = createObservedViewModel()
+
+        viewModel.onEvent(ChatUiEvent.QuickPromptClicked("想食拉麵"))
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.canRetry)
+
+        viewModel.onEvent(ChatUiEvent.InputChanged("打緊下一句"))
+        viewModel.onEvent(ChatUiEvent.RetryClicked)
+        advanceUntilIdle()
+
+        assertEquals(listOf("想食拉麵", "想食拉麵"), chatRepository.sentRequests.map { it.first })
+        assertEquals(listOf(false, true), chatRepository.retryFlags)
+        assertNull(viewModel.uiState.value.errorMessage)
+        assertEquals("打緊下一句", viewModel.uiState.value.inputText, "retry must not wipe new typing")
+    }
+
+    @Test
+    fun missingApiKeyIsNotRetryable() = runTest {
+        chatRepository.nextFailure = ChatError.MissingApiKey
+        val viewModel = createObservedViewModel()
+
+        viewModel.onEvent(ChatUiEvent.QuickPromptClicked("hi"))
+        advanceUntilIdle()
+
+        assertFalse(viewModel.uiState.value.canRetry)
+    }
+
     @Test
     fun missingApiKeyGivesTheTypedTextBack() = runTest {
         chatRepository.nextFailure = ChatError.MissingApiKey

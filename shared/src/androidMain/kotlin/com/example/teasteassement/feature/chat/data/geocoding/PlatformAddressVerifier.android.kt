@@ -1,5 +1,6 @@
 package com.example.teasteassement.feature.chat.data.geocoding
 
+import com.example.teasteassement.core.common.AppLog
 import android.content.Context
 import android.location.Address
 import android.location.Geocoder
@@ -28,7 +29,7 @@ actual class PlatformAddressVerifier(
 
     actual override suspend fun geocode(query: String): GeoMatch? {
         if (!Geocoder.isPresent()) {
-            println("AddressVerifier: Geocoder not present on this device")
+            AppLog.d("AddressVerifier: Geocoder not present on this device")
             return null
         }
         return try {
@@ -40,13 +41,13 @@ actual class PlatformAddressVerifier(
                     geocoder.getFromLocationName(query, MAX_RESULTS, SOUTH, WEST, NORTH, EAST).orEmpty()
                 }
             }
-            println("AddressVerifier: '$query' -> ${results.size} result(s)")
+            AppLog.d("AddressVerifier: '$query' -> ${results.size} result(s)")
             results.firstOrNull()?.let {
                 // thoroughfare (street name) is null for city/area-level matches.
                 GeoMatch(GeoPoint(it.latitude, it.longitude), isStreetLevel = !it.thoroughfare.isNullOrBlank())
             }
         } catch (e: IOException) {
-            println("AddressVerifier: geocoder IO error: ${e.message}")
+            AppLog.d("AddressVerifier: geocoder IO error: ${e.message}")
             null // No network / geocoder backend unavailable.
         } catch (_: IllegalArgumentException) {
             null
@@ -63,7 +64,7 @@ actual class PlatformAddressVerifier(
                 }
 
                 override fun onError(errorMessage: String?) {
-                    println("AddressVerifier: geocoder error: $errorMessage")
+                    AppLog.d("AddressVerifier: geocoder error: $errorMessage")
                     if (cont.isActive) cont.resume(emptyList())
                 }
             },

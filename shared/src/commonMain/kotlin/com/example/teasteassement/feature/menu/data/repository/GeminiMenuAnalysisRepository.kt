@@ -1,5 +1,6 @@
 package com.example.teasteassement.feature.menu.data.repository
 
+import com.example.teasteassement.core.common.AppLog
 import com.example.teasteassement.core.common.suspendRunCatching
 import com.example.teasteassement.feature.chat.data.remote.GeminiApi
 import com.example.teasteassement.feature.chat.data.remote.dto.ContentDto
@@ -79,7 +80,7 @@ class GeminiMenuAnalysisRepository(
         is ResponseException -> when (val status = response.status.value) {
             429, in 500..599 -> MenuAnalysisError.ServerBusy(this)
             400 -> MenuAnalysisError.Unreadable(this)
-            else -> MenuAnalysisError.Network(this).also { println("MenuAnalysis: HTTP $status") }
+            else -> MenuAnalysisError.Network(this).also { AppLog.d("MenuAnalysis: HTTP $status") }
         }
         else -> MenuAnalysisError.Network(this)
     }

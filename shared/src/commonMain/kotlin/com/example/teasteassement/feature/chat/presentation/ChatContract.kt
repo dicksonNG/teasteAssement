@@ -14,6 +14,7 @@ data class ChatUiState(
 ) {
     val isSending: Boolean get() = sendStatus is SendStatus.Sending
     val errorMessage: String? get() = (sendStatus as? SendStatus.Error)?.message
+    val canRetry: Boolean get() = (sendStatus as? SendStatus.Error)?.retryText != null
     val canSend: Boolean get() = inputText.isNotBlank() && !isSending
     val canClear: Boolean get() = messages.isNotEmpty() && !isSending
 
@@ -31,7 +32,8 @@ data class ChatUiState(
 sealed interface SendStatus {
     data object Idle : SendStatus
     data object Sending : SendStatus
-    data class Error(val message: String) : SendStatus
+    /** @param retryText the message to re-ask on 「再試一次」; `null` when retrying can't help (e.g. no API key). */
+    data class Error(val message: String, val retryText: String? = null) : SendStatus
 }
 
 @Immutable
@@ -79,6 +81,7 @@ sealed interface ChatUiEvent {
     data class RestaurantClicked(val restaurant: RestaurantCardUi) : ChatUiEvent
     data class BookTableClicked(val restaurant: RestaurantCardUi) : ChatUiEvent
     data object ErrorDismissed : ChatUiEvent
+    data object RetryClicked : ChatUiEvent
     data object ClearChatClicked : ChatUiEvent
     data object ClearChatConfirmed : ChatUiEvent
     data object ClearChatDismissed : ChatUiEvent

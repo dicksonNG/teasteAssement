@@ -40,7 +40,7 @@ internal fun MenuAnalysisDto.toDomain() = MenuAnalysisResult(
             )
         },
     dishesToAvoidOrWarnings = dishesToAvoidOrWarnings.map(String::trim).filter(String::isNotEmpty),
-    estimatedSubtotalCad = estimatedSubtotalCad,
+    estimatedSubtotalCad = estimatedSubtotalCad?.takeIf { it > 0 },
     estimatedTotalWithTaxAndTipCad = null, // computed by the use case
     orderingTipCantonese = orderingTipCantonese.trim(),
 )

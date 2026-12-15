@@ -61,3 +61,8 @@ android {
         buildConfig = true
     }
 }
+// All unit tests live in :shared/commonTest (they run on the JVM via testAndroidHostTest and on
+// iOS via iosSimulatorArm64Test). Make the familiar `./gradlew testDebugUnitTest` run them too.
+tasks.matching { it.name == "testDebugUnitTest" }.configureEach {
+    dependsOn(":shared:testAndroidHostTest")
+}

@@ -1,5 +1,6 @@
 package com.example.teasteassement.feature.chat.data.enrichment
 
+import com.example.teasteassement.core.common.AppLog
 import com.example.teasteassement.core.common.suspendRunCatching
 import com.example.teasteassement.feature.chat.data.geocoding.MetroVancouverBounds
 import com.example.teasteassement.feature.chat.data.remote.places.GooglePlacesApi
@@ -44,9 +45,9 @@ class RestaurantEnricherImpl(
             val viaPlaces = if (placesApi.isEnabled) {
                 withTimeoutOrNull(PLACES_TIMEOUT_MILLIS) {
                     suspendRunCatching { enrichWithPlaces(restaurant) }
-                        .onFailure { println("RestaurantEnricher: Places lookup failed: ${it.message?.take(160)}") }
+                        .onFailure { AppLog.d("RestaurantEnricher: Places lookup failed: ${it.message?.take(160)}") }
                         .getOrNull()
-                } ?: null.also { println("RestaurantEnricher: Places unavailable for ${restaurant.name}; using geocoder") }
+                } ?: null.also { AppLog.d("RestaurantEnricher: Places unavailable for ${restaurant.name}; using geocoder") }
             } else {
                 null
             }
