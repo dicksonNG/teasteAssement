@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.teasteassement.core.designsystem.AppIcons
 import com.example.teasteassement.core.designsystem.AppTheme
+import com.example.teasteassement.core.platform.ExternalLauncher
 import com.example.teasteassement.core.platform.MapNavigator
 import com.example.teasteassement.core.presentation.ObserveAsEffects
 import com.example.teasteassement.feature.chat.presentation.components.AiBubble
@@ -54,6 +55,7 @@ fun ChatRoute(
     onOpenRestaurant: (messageId: Long, index: Int) -> Unit,
     viewModel: ChatViewModel = koinViewModel(),
     mapNavigator: MapNavigator = koinInject(),
+    externalLauncher: ExternalLauncher = koinInject(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -67,6 +69,11 @@ fun ChatRoute(
             }
             ChatUiEffect.NavigateToProfile -> onOpenProfile()
             is ChatUiEffect.NavigateToRestaurant -> onOpenRestaurant(effect.messageId, effect.index)
+            is ChatUiEffect.OpenUrl -> {
+                if (!externalLauncher.openUrl(effect.url)) {
+                    snackbarHostState.showSnackbar("搵唔到可以打開網頁嘅 App 😢")
+                }
+            }
             is ChatUiEffect.ShowSnackbar -> snackbarHostState.showSnackbar(effect.message)
         }
     }
@@ -182,6 +189,7 @@ private fun MessageList(state: ChatUiState, onEvent: (ChatUiEvent) -> Unit) {
                     onToggleCard = { onEvent(ChatUiEvent.RestaurantCardToggled(it)) },
                     onOpenMap = { onEvent(ChatUiEvent.OpenMapClicked(it)) },
                     onOpenDetail = { onEvent(ChatUiEvent.RestaurantClicked(it)) },
+                    onBook = { onEvent(ChatUiEvent.BookTableClicked(it)) },
                 )
             }
         }
@@ -238,6 +246,7 @@ private fun ChatScreenPreview() {
                                 reason = "刺身新鮮，價錢合理，啱你嘅預算。",
                                 thumbnailUrl = null,
                                 mapsLocation = "123 Sample St, Coquitlam, BC",
+                                bookingUrl = "https://www.opentable.ca/s?term=Sample%20Sushi",
                             ),
                         ),
                     ),

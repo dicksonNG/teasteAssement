@@ -44,6 +44,10 @@ data class RestaurantCardInfo(
     val googleRatingCount: Int? = null,
     /** Google price level 0 (free) – 4 (very expensive). */
     val googlePriceLevel: Int? = null,
+    /** Official website from Google Places (never AI-generated). */
+    val websiteUri: String? = null,
+    /** Local-format phone number from Google Places (never AI-generated). */
+    val phoneNumber: String? = null,
     val reviews: List<PlaceReview> = emptyList(),
 ) {
     val hasCoordinates: Boolean get() = latitude != null && longitude != null

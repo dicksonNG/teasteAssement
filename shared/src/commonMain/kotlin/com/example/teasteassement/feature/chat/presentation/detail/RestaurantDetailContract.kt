@@ -31,9 +31,20 @@ data class RestaurantDetailUi(
     val reviews: List<ReviewUi>,
     val mapsLocation: String,
     val hasGoogleData: Boolean,
+    val booking: BookingUi,
 ) {
     val hasCoordinates: Boolean get() = latitude != null && longitude != null
 }
+
+@Immutable
+data class BookingUi(
+    /** e.g. "前往官網訂座" or "喺 OpenTable 搜尋訂位". */
+    val primaryLabel: String,
+    /** Short explanation under the button. */
+    val hint: String,
+    /** Phone number as shown to the user, e.g. "(604) 555-0123"; null hides the call button. */
+    val phoneDisplay: String?,
+)
 
 @Immutable
 data class ReviewUi(
@@ -47,10 +58,14 @@ sealed interface RestaurantDetailUiEvent {
     data object BackClicked : RestaurantDetailUiEvent
     data object OpenInMapsClicked : RestaurantDetailUiEvent
     data object NavigateClicked : RestaurantDetailUiEvent
+    data object BookTableClicked : RestaurantDetailUiEvent
+    data object CallToBookClicked : RestaurantDetailUiEvent
 }
 
 sealed interface RestaurantDetailUiEffect {
     data object NavigateBack : RestaurantDetailUiEffect
     data class OpenMap(val name: String, val location: String) : RestaurantDetailUiEffect
     data class StartNavigation(val name: String, val latitude: Double, val longitude: Double) : RestaurantDetailUiEffect
+    data class OpenUrl(val url: String) : RestaurantDetailUiEffect
+    data class DialPhone(val phoneNumber: String) : RestaurantDetailUiEffect
 }

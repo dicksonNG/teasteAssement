@@ -4,6 +4,7 @@ import com.example.teasteassement.feature.chat.domain.model.ChatError
 import com.example.teasteassement.feature.chat.domain.model.ChatMessage
 import com.example.teasteassement.feature.chat.domain.model.MessageAuthor
 import com.example.teasteassement.feature.chat.domain.model.RestaurantCardInfo
+import com.example.teasteassement.feature.chat.domain.model.bookingOption
 import kotlin.math.roundToInt
 
 internal fun ChatMessage.toUi(): ChatMessageUi = ChatMessageUi(
@@ -27,6 +28,7 @@ internal fun ChatMessage.toUi(): ChatMessageUi = ChatMessageUi(
             reason = r.reason,
             thumbnailUrl = r.photoUrls.firstOrNull(),
             mapsLocation = r.mapsLocation,
+            bookingUrl = r.bookingOption().url,
         )
     },
 )

@@ -169,6 +169,21 @@ class ChatViewModelTest {
     }
 
     @Test
+    fun bookChipOpensTheOpenTableSearchWhenThereIsNoWebsite() = runTest {
+        chatRepository.replyRestaurants = listOf(RestaurantCardInfo(name = "Demo Sushi", cuisine = "日本菜", district = "Coquitlam"))
+        val viewModel = createObservedViewModel()
+        viewModel.onEvent(ChatUiEvent.QuickPromptClicked("壽司"))
+        advanceUntilIdle()
+        val card = viewModel.uiState.value.messages.last().restaurants.single()
+
+        viewModel.onEvent(ChatUiEvent.BookTableClicked(card))
+        advanceUntilIdle()
+
+        val effect = assertIs<ChatUiEffect.OpenUrl>(viewModel.effects.first())
+        assertEquals("https://www.opentable.ca/s?term=Demo%20Sushi%20Coquitlam", effect.url)
+    }
+
+    @Test
     fun clearChatAsksForConfirmationFirst() = runTest {
         val viewModel = createObservedViewModel()
 

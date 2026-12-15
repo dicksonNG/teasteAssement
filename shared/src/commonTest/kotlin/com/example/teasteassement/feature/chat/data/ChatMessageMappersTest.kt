@@ -41,6 +41,8 @@ class ChatMessageMappersTest {
         googleRating = 4.6,
         googleRatingCount = 321,
         googlePriceLevel = 2,
+        websiteUri = "https://demosushi.ca",
+        phoneNumber = "(604) 555-0123",
         reviews = listOf(PlaceReview("Alex", 5, "Great!", "1 個月前")),
     )
 

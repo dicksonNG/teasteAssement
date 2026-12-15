@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -52,6 +53,7 @@ fun RestaurantCard(
     onToggle: () -> Unit,
     onOpenDetail: () -> Unit,
     onOpenMap: () -> Unit,
+    onBook: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val chevronRotation by animateFloatAsState(if (expanded) 180f else 0f, label = "chevron")
@@ -102,6 +104,10 @@ fun RestaurantCard(
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.weight(1f),
+                )
+                AssistChip(
+                    onClick = onBook,
+                    label = { Text("📅 訂座") },
                 )
                 IconButton(onClick = onToggle) {
                     Icon(

@@ -48,6 +48,7 @@ fun AiBubble(
     onToggleCard: (String) -> Unit,
     onOpenMap: (RestaurantCardUi) -> Unit,
     onOpenDetail: (RestaurantCardUi) -> Unit,
+    onBook: (RestaurantCardUi) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     AiBubbleShell(modifier) {
@@ -61,6 +62,7 @@ fun AiBubble(
                 onToggle = { onToggleCard(card.key) },
                 onOpenDetail = { onOpenDetail(card) },
                 onOpenMap = { onOpenMap(card) },
+                onBook = { onBook(card) },
             )
         }
     }

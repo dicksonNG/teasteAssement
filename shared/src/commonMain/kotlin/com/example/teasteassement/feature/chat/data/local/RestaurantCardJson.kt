@@ -25,6 +25,8 @@ data class RestaurantCardJson(
     val googleRating: Double? = null,
     val googleRatingCount: Int? = null,
     val googlePriceLevel: Int? = null,
+    val websiteUri: String? = null,
+    val phoneNumber: String? = null,
     val reviews: List<PlaceReviewJson> = emptyList(),
 )
 

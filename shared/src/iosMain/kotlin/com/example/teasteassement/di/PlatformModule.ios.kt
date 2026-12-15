@@ -8,6 +8,7 @@ import com.example.teasteassement.core.database.APP_DATABASE_NAME
 import com.example.teasteassement.core.database.AppDatabase
 import com.example.teasteassement.core.datastore.TASTE_PROFILE_DATASTORE_FILE
 import com.example.teasteassement.core.datastore.createPreferencesDataStore
+import com.example.teasteassement.core.platform.ExternalLauncher
 import com.example.teasteassement.core.platform.MapNavigator
 import com.example.teasteassement.feature.chat.data.geocoding.PlatformAddressVerifier
 import com.example.teasteassement.feature.chat.domain.repository.AddressVerifier
@@ -22,6 +23,7 @@ import platform.Foundation.NSUserDomainMask
 actual val platformModule = module {
     single<HttpClientEngine> { Darwin.create() }
     single { MapNavigator() }
+    single { ExternalLauncher() }
     single<AddressVerifier> { PlatformAddressVerifier() }
     single<DataStore<Preferences>> {
         createPreferencesDataStore { "${documentDirectory()}/$TASTE_PROFILE_DATASTORE_FILE" }

@@ -5,6 +5,7 @@ import com.example.teasteassement.core.database.buildAppDatabase
 import com.example.teasteassement.core.di.AppDispatcher
 import com.example.teasteassement.core.network.AppJson
 import com.example.teasteassement.core.network.createHttpClient
+import com.example.teasteassement.feature.booking.di.bookingModule
 import com.example.teasteassement.feature.chat.di.chatModule
 import com.example.teasteassement.feature.profile.di.profileModule
 import androidx.room.RoomDatabase
@@ -33,5 +34,5 @@ val coreModule = module {
 }
 
 val appModule = module {
-    includes(coreModule, profileModule, chatModule)
+    includes(coreModule, profileModule, chatModule, bookingModule)
 }

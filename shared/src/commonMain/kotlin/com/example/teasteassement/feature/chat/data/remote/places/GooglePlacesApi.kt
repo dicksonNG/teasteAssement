@@ -54,6 +54,7 @@ class GooglePlacesApi(
         const val FIELD_MASK_HEADER = "X-Goog-FieldMask"
         const val SEARCH_FIELD_MASK =
             "places.id,places.displayName,places.formattedAddress,places.location," +
-                "places.rating,places.userRatingCount,places.priceLevel,places.photos,places.reviews"
+                "places.rating,places.userRatingCount,places.priceLevel,places.photos,places.reviews," +
+                "places.websiteUri,places.nationalPhoneNumber"
     }
 }

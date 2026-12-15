@@ -150,6 +150,17 @@ buildkonfig {
             "MAPS_API_KEY",
             localProperties.getProperty("MAPS_API_KEY") ?: "",
         )
+        // Optional: Vapi AI voice calls (AI 代打訂位). Blank = realistic demo simulation, no real calls.
+        buildConfigField(
+            FieldSpec.Type.STRING,
+            "VAPI_API_KEY",
+            localProperties.getProperty("VAPI_API_KEY") ?: "",
+        )
+        buildConfigField(
+            FieldSpec.Type.STRING,
+            "VAPI_PHONE_NUMBER_ID",
+            localProperties.getProperty("VAPI_PHONE_NUMBER_ID") ?: "",
+        )
         buildConfigField(
             FieldSpec.Type.STRING,
             "GEMINI_FALLBACK_MODEL",

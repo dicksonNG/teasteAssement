@@ -73,6 +73,7 @@ class ChatViewModel(
             is ChatUiEvent.OpenMapClicked -> emit(
                 ChatUiEffect.OpenMap(name = event.restaurant.name, location = event.restaurant.mapsLocation),
             )
+            is ChatUiEvent.BookTableClicked -> emit(ChatUiEffect.OpenUrl(event.restaurant.bookingUrl))
             is ChatUiEvent.RestaurantClicked -> emit(
                 ChatUiEffect.NavigateToRestaurant(event.restaurant.messageId, event.restaurant.index),
             )

@@ -35,6 +35,9 @@ data class PlaceDto(
     val userRatingCount: Int? = null,
     /** e.g. "PRICE_LEVEL_MODERATE". */
     val priceLevel: String? = null,
+    val websiteUri: String? = null,
+    /** e.g. "(604) 555-0123". */
+    val nationalPhoneNumber: String? = null,
     val photos: List<PlacePhotoDto> = emptyList(),
     val reviews: List<PlaceReviewDto> = emptyList(),
 )

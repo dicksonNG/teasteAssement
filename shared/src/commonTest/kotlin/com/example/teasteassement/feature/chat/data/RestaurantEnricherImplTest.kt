@@ -122,6 +122,7 @@ class RestaurantEnricherImplTest {
                           "formattedAddress":"2929 Barnet Hwy, Coquitlam, BC V3B 5R5, Canada",
                           "location":{"latitude":49.2795,"longitude":-122.7988},
                           "rating":4.6, "userRatingCount":321, "priceLevel":"PRICE_LEVEL_MODERATE",
+                          "websiteUri":"https://demosushi.ca", "nationalPhoneNumber":"(604) 555-0123",
                           "photos":[{"name":"places/abc/photos/p1"}],
                           "reviews":[{"rating":5,"text":{"text":"好食！"},"authorAttribution":{"displayName":"Alex"},
                                       "relativePublishTimeDescription":"1 個月前"}]
@@ -144,6 +145,8 @@ class RestaurantEnricherImplTest {
         assertEquals("2929 Barnet Hwy, Coquitlam, BC V3B 5R5, Canada", result.address)
         assertEquals(4.6, result.googleRating)
         assertEquals(2, result.googlePriceLevel)
+        assertEquals("https://demosushi.ca", result.websiteUri)
+        assertEquals("(604) 555-0123", result.phoneNumber)
         assertEquals(listOf("https://example.com/p1.jpg"), result.photoUrls)
         assertEquals("Alex", result.reviews.single().authorName)
         assertTrue(verifier.queries.isEmpty(), "geocoder is not needed when Places succeeds")

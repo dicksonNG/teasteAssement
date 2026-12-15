@@ -60,6 +60,8 @@ data class RestaurantCardUi(
     val reason: String?,
     val thumbnailUrl: String?,
     val mapsLocation: String,
+    /** Official website, or an OpenTable search that always exists (see BookingOption). */
+    val bookingUrl: String,
 )
 
 sealed interface ChatUiEvent {
@@ -69,6 +71,7 @@ sealed interface ChatUiEvent {
     data class RestaurantCardToggled(val key: String) : ChatUiEvent
     data class OpenMapClicked(val restaurant: RestaurantCardUi) : ChatUiEvent
     data class RestaurantClicked(val restaurant: RestaurantCardUi) : ChatUiEvent
+    data class BookTableClicked(val restaurant: RestaurantCardUi) : ChatUiEvent
     data object ErrorDismissed : ChatUiEvent
     data object ClearChatClicked : ChatUiEvent
     data object ClearChatConfirmed : ChatUiEvent
@@ -80,5 +83,6 @@ sealed interface ChatUiEffect {
     data class OpenMap(val name: String, val location: String) : ChatUiEffect
     data object NavigateToProfile : ChatUiEffect
     data class NavigateToRestaurant(val messageId: Long, val index: Int) : ChatUiEffect
+    data class OpenUrl(val url: String) : ChatUiEffect
     data class ShowSnackbar(val message: String) : ChatUiEffect
 }

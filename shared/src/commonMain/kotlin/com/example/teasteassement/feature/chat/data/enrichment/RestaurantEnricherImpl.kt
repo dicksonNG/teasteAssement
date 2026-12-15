@@ -60,6 +60,8 @@ class RestaurantEnricherImpl(
             googleRating = place.rating,
             googleRatingCount = place.userRatingCount,
             googlePriceLevel = place.priceLevel?.toPriceLevel(),
+            websiteUri = place.websiteUri?.takeIf { it.isNotBlank() },
+            phoneNumber = place.nationalPhoneNumber?.takeIf { it.isNotBlank() },
             reviews = place.reviews.take(MAX_REVIEWS).mapNotNull { review ->
                 val text = (review.text ?: review.originalText)?.text?.takeIf { it.isNotBlank() }
                     ?: return@mapNotNull null

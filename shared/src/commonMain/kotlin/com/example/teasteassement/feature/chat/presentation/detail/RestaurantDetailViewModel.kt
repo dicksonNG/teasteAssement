@@ -2,7 +2,10 @@ package com.example.teasteassement.feature.chat.presentation.detail
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.teasteassement.feature.chat.domain.model.BookingOption
 import com.example.teasteassement.feature.chat.domain.model.RestaurantCardInfo
+import com.example.teasteassement.feature.chat.domain.model.bookingOption
+import com.example.teasteassement.feature.chat.domain.model.dialablePhoneNumber
 import com.example.teasteassement.feature.chat.domain.usecase.GetRestaurantDetailUseCase
 import com.example.teasteassement.feature.chat.presentation.ratingLabel
 import kotlinx.coroutines.channels.Channel
@@ -24,8 +27,12 @@ class RestaurantDetailViewModel(
     private val _effects = Channel<RestaurantDetailUiEffect>(Channel.BUFFERED)
     val effects: Flow<RestaurantDetailUiEffect> = _effects.receiveAsFlow()
 
+    /** Latest domain model: booking links/numbers are derived from it, not from UI strings. */
+    private var restaurant: RestaurantCardInfo? = null
+
     val uiState: StateFlow<RestaurantDetailUiState> = getRestaurantDetail(messageId, index)
         .map<RestaurantCardInfo?, RestaurantDetailUiState> { restaurant ->
+            this.restaurant = restaurant
             restaurant?.let { RestaurantDetailUiState.Content(it.toDetailUi()) } ?: RestaurantDetailUiState.NotFound
         }
         .catch { emit(RestaurantDetailUiState.NotFound) }
@@ -49,6 +56,10 @@ class RestaurantDetailViewModel(
                     RestaurantDetailUiEffect.OpenMap(it.name, it.mapsLocation)
                 }
             }
+            RestaurantDetailUiEvent.BookTableClicked ->
+                this.restaurant?.let { RestaurantDetailUiEffect.OpenUrl(it.bookingOption().url) }
+            RestaurantDetailUiEvent.CallToBookClicked ->
+                this.restaurant?.dialablePhoneNumber()?.let { RestaurantDetailUiEffect.DialPhone(it) }
         } ?: return
         viewModelScope.launch { _effects.send(effect) }
     }
@@ -84,4 +95,18 @@ private fun RestaurantCardInfo.toDetailUi(): RestaurantDetailUi = RestaurantDeta
     },
     mapsLocation = mapsLocation,
     hasGoogleData = googleRating != null || googlePriceLevel != null || photoUrls.isNotEmpty() || reviews.isNotEmpty(),
+    booking = toBookingUi(),
 )
+
+internal fun RestaurantCardInfo.toBookingUi(): BookingUi = when (bookingOption()) {
+    is BookingOption.Website -> BookingUi(
+        primaryLabel = "前往官網訂座",
+        hint = "會喺瀏覽器打開餐廳官網，揀「Reservations」或「Book」就得。",
+        phoneDisplay = phoneNumber.takeIf { dialablePhoneNumber() != null },
+    )
+    is BookingOption.OpenTableSearch -> BookingUi(
+        primaryLabel = "喺 OpenTable 搜尋訂位",
+        hint = "未有餐廳官網資料，會幫你喺 OpenTable 搵呢間餐廳；如果搵唔到，可以直接打去問。",
+        phoneDisplay = phoneNumber.takeIf { dialablePhoneNumber() != null },
+    )
+}

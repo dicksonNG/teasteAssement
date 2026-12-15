@@ -18,6 +18,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -46,8 +49,13 @@ import com.example.teasteassement.core.designsystem.AppIcons
 import com.example.teasteassement.core.designsystem.AppTheme
 import com.example.teasteassement.core.designsystem.CuisinePlaceholder
 import com.example.teasteassement.core.designsystem.RestaurantImage
+import com.example.teasteassement.core.platform.ExternalLauncher
 import com.example.teasteassement.core.platform.MapNavigator
 import com.example.teasteassement.core.presentation.ObserveAsEffects
+import com.example.teasteassement.feature.booking.presentation.VoiceBookingBottomSheet
+import com.example.teasteassement.feature.booking.presentation.VoiceBookingUiEvent
+import com.example.teasteassement.feature.booking.presentation.VoiceBookingUiState
+import com.example.teasteassement.feature.booking.presentation.VoiceBookingViewModel
 import com.example.teasteassement.feature.chat.presentation.components.AddressRow
 import com.example.teasteassement.feature.chat.presentation.components.DishChips
 import com.example.teasteassement.feature.chat.presentation.components.InfoBox
@@ -65,8 +73,12 @@ fun RestaurantDetailRoute(
     // restaurant, cleared automatically when the user navigates back.
     viewModel: RestaurantDetailViewModel = koinViewModel { parametersOf(messageId, index) },
     mapNavigator: MapNavigator = koinInject(),
+    externalLauncher: ExternalLauncher = koinInject(),
+    // Also scoped to this entry, so a running AI call survives closing/reopening the sheet.
+    voiceBookingViewModel: VoiceBookingViewModel = koinViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val voiceBookingState by voiceBookingViewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
 
     ObserveAsEffects(viewModel.effects) { effect ->
@@ -75,11 +87,19 @@ fun RestaurantDetailRoute(
             is RestaurantDetailUiEffect.OpenMap -> mapNavigator.openRestaurant(effect.name, effect.location)
             is RestaurantDetailUiEffect.StartNavigation ->
                 mapNavigator.navigateTo(effect.name, effect.latitude, effect.longitude)
+            is RestaurantDetailUiEffect.OpenUrl -> externalLauncher.openUrl(effect.url)
+            is RestaurantDetailUiEffect.DialPhone -> externalLauncher.dialPhone(effect.phoneNumber)
         }
-        if (!opened) snackbarHostState.showSnackbar("搵唔到可以開地圖嘅 App 😢")
+        if (!opened) snackbarHostState.showSnackbar("搵唔到可以打開嘅 App 😢")
     }
 
-    RestaurantDetailScreen(state = state, onEvent = viewModel::onEvent, snackbarHostState = snackbarHostState)
+    RestaurantDetailScreen(
+        state = state,
+        onEvent = viewModel::onEvent,
+        snackbarHostState = snackbarHostState,
+        voiceBookingState = voiceBookingState,
+        onVoiceBookingEvent = voiceBookingViewModel::onEvent,
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -89,6 +109,8 @@ fun RestaurantDetailScreen(
     onEvent: (RestaurantDetailUiEvent) -> Unit,
     snackbarHostState: SnackbarHostState,
     modifier: Modifier = Modifier,
+    voiceBookingState: VoiceBookingUiState = VoiceBookingUiState(),
+    onVoiceBookingEvent: (VoiceBookingUiEvent) -> Unit = {},
 ) {
     val title = (state as? RestaurantDetailUiState.Content)?.restaurant?.name ?: "餐廳詳情"
     Scaffold(
@@ -113,14 +135,32 @@ fun RestaurantDetailScreen(
                     textAlign = TextAlign.Center,
                     modifier = Modifier.align(Alignment.Center).padding(32.dp),
                 )
-                is RestaurantDetailUiState.Content -> DetailContent(state.restaurant, onEvent)
+                is RestaurantDetailUiState.Content -> DetailContent(
+                    restaurant = state.restaurant,
+                    onEvent = onEvent,
+                    isVoiceBookingAvailable = voiceBookingState.isAvailable,
+                    onAskAiToBook = {
+                        onVoiceBookingEvent(
+                            VoiceBookingUiEvent.Open(state.restaurant.name, state.restaurant.booking.phoneDisplay),
+                        )
+                    },
+                )
             }
         }
+    }
+
+    if (voiceBookingState.isSheetOpen) {
+        VoiceBookingBottomSheet(state = voiceBookingState, onEvent = onVoiceBookingEvent)
     }
 }
 
 @Composable
-private fun DetailContent(restaurant: RestaurantDetailUi, onEvent: (RestaurantDetailUiEvent) -> Unit) {
+private fun DetailContent(
+    restaurant: RestaurantDetailUi,
+    onEvent: (RestaurantDetailUiEvent) -> Unit,
+    isVoiceBookingAvailable: Boolean,
+    onAskAiToBook: () -> Unit,
+) {
     LazyColumn(
         contentPadding = PaddingValues(bottom = 32.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp),
@@ -128,6 +168,7 @@ private fun DetailContent(restaurant: RestaurantDetailUi, onEvent: (RestaurantDe
     ) {
         item(key = "map") { MapSection(restaurant) }
         item(key = "header") { HeaderSection(restaurant, onEvent) }
+        item(key = "booking") { BookingSection(restaurant.booking, onEvent, isVoiceBookingAvailable, onAskAiToBook) }
         if (restaurant.signatureDishes.isNotEmpty()) {
             item(key = "dishes") {
                 Section("招牌菜") { DishChips(restaurant.signatureDishes) }
@@ -199,6 +240,52 @@ private fun HeaderSection(restaurant: RestaurantDetailUi, onEvent: (RestaurantDe
             }
             OutlinedButton(onClick = { onEvent(RestaurantDetailUiEvent.OpenInMapsClicked) }) {
                 Text("喺地圖搵")
+            }
+        }
+    }
+}
+
+@Composable
+private fun BookingSection(
+    booking: BookingUi,
+    onEvent: (RestaurantDetailUiEvent) -> Unit,
+    isVoiceBookingAvailable: Boolean,
+    onAskAiToBook: () -> Unit,
+) {
+    Section("立即訂座") {
+        ElevatedCard(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(
+                    onClick = { onEvent(RestaurantDetailUiEvent.BookTableClicked) },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text("📅 ${booking.primaryLabel}")
+                }
+                booking.phoneDisplay?.let { phone ->
+                    OutlinedButton(
+                        onClick = { onEvent(RestaurantDetailUiEvent.CallToBookClicked) },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text("📞 致電訂座（$phone）")
+                    }
+                }
+                Text(
+                    booking.hint,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                // Only shown when Vapi is configured: without keys no real call is possible.
+                if (isVoiceBookingAvailable) {
+                    HorizontalDivider(Modifier.padding(vertical = 4.dp))
+                    FilledTonalButton(onClick = onAskAiToBook, modifier = Modifier.fillMaxWidth()) {
+                        Text("✨ 叫 AI 幫我打去訂位")
+                    }
+                    Text(
+                        "AI 會打真電話去餐廳，表明自己係 AI 助手，用你嘅名幫你訂位。",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
         }
     }
@@ -323,6 +410,11 @@ private fun RestaurantDetailPreview() {
                     reviews = listOf(ReviewUi("Alex", "★★★★★", "Great broth!", "1 個月前")),
                     mapsLocation = "123 Sample St, Coquitlam, BC",
                     hasGoogleData = false,
+                    booking = BookingUi(
+                        primaryLabel = "前往官網訂座",
+                        hint = "會喺瀏覽器打開餐廳官網。",
+                        phoneDisplay = "(604) 555-0123",
+                    ),
                 ),
             ),
             onEvent = {},

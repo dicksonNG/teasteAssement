@@ -8,6 +8,7 @@ import org.koin.core.module.Module
  * - `DataStore<Preferences>` for the taste profile
  * - `RoomDatabase.Builder<AppDatabase>`
  * - `MapNavigator`
+ * - `ExternalLauncher` (browser / dialer)
  * - `AddressVerifier` (Geocoder / CLGeocoder)
  */
 expect val platformModule: Module

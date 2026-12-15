@@ -47,6 +47,8 @@ internal fun RestaurantCardJson.toDomain(): RestaurantCardInfo = RestaurantCardI
     googleRating = googleRating,
     googleRatingCount = googleRatingCount,
     googlePriceLevel = googlePriceLevel,
+    websiteUri = websiteUri,
+    phoneNumber = phoneNumber,
     reviews = reviews.map { PlaceReview(it.authorName, it.rating, it.text, it.relativeTime) },
 )
 
@@ -67,5 +69,7 @@ internal fun RestaurantCardInfo.toJson(): RestaurantCardJson = RestaurantCardJso
     googleRating = googleRating,
     googleRatingCount = googleRatingCount,
     googlePriceLevel = googlePriceLevel,
+    websiteUri = websiteUri,
+    phoneNumber = phoneNumber,
     reviews = reviews.map { PlaceReviewJson(it.authorName, it.rating, it.text, it.relativeTime) },
 )
