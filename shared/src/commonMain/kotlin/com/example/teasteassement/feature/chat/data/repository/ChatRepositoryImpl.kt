@@ -78,6 +78,11 @@ class ChatRepositoryImpl(
                 val history = dao.getRecent(CONTEXT_WINDOW)
                 val userLocation = currentLocationOrNull()
                 val reply = fetchReply(text, history, profile, userLocation, group)
+                if (reply.isOffTopic) {
+                    // Keep off-topic turns out of the chat and out of future AI context.
+                    history.lastOrNull { it.author == MessageAuthor.USER.name }?.let { dao.deleteById(it.id) }
+                    throw ChatError.OffTopic(reply.reply, isLocal = false)
+                }
                 // Verify every suggestion in parallel before persisting (never throws).
                 val restaurants = coroutineScope {
                     reply.restaurants
@@ -122,20 +127,36 @@ class ChatRepositoryImpl(
             systemInstruction = ContentDto(
                 parts = listOf(PartDto(GeminiPromptFactory.systemInstruction(profile, userLocation, group))),
             ),
-            contents = history.map { entity ->
-                ContentDto(
-                    role = if (entity.author == MessageAuthor.USER.name) ROLE_USER else ROLE_MODEL,
-                    parts = listOf(PartDto(entity.text)),
-                )
-            },
+            contents = historyContents(history),
             generationConfig = GenerationConfigDto(
                 responseMimeType = "application/json",
                 responseSchema = GeminiResponseSchema.assistantReply,
                 temperature = 0.7,
                 // Restaurant chat doesn't need step-by-step reasoning; skipping it saves time and quota.
                 thinkingConfig = ThinkingConfigDto(thinkingBudget = 0),
+                // Caps the most expensive part of the bill (output costs 5x input).
+                maxOutputTokens = MAX_OUTPUT_TOKENS,
             ),
         )
+
+    /**
+     * Sliding window sent to Gemini. Only text is sent; restaurant cards are never re-sent in full.
+     * The most recent AI turn gets a one-line "names + districts" note so follow-ups like
+     * 「第二間有冇泊車位？」 still work, while older turns stay plain text.
+     */
+    private fun historyContents(history: List<ChatMessageEntity>): List<ContentDto> {
+        val lastAssistantId = history.lastOrNull { it.author != MessageAuthor.USER.name }?.id
+        return history.map { entity ->
+            val isUser = entity.author == MessageAuthor.USER.name
+            val text = if (!isUser && entity.id == lastAssistantId) {
+                val names = entity.toDomain(json).restaurants.joinToString("；") { "${it.name}（${it.district}）" }
+                if (names.isEmpty()) entity.text else "${entity.text}\n［上次推介：$names］"
+            } else {
+                entity.text
+            }
+            ContentDto(role = if (isUser) ROLE_USER else ROLE_MODEL, parts = listOf(PartDto(text)))
+        }
+    }
 
     private suspend fun fetchReply(
         userText: String,
@@ -206,7 +227,9 @@ class ChatRepositoryImpl(
     }
 
     private companion object {
-        const val CONTEXT_WINDOW = 20
+        /** Last 3 user/model turns: enough for follow-ups, without input tokens snowballing. */
+        const val CONTEXT_WINDOW = 6
+        const val MAX_OUTPUT_TOKENS = 1024
         const val LOCATION_TIMEOUT_MILLIS = 4_000L
         const val ROLE_USER = "user"
         const val ROLE_MODEL = "model"

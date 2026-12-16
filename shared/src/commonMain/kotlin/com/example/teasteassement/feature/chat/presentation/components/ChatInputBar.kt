@@ -1,5 +1,6 @@
 package com.example.teasteassement.feature.chat.presentation.components
 
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -56,6 +57,7 @@ fun ChatInputBar(
     onSend: () -> Unit,
     modifier: Modifier = Modifier,
     onScanMenu: (() -> Unit)? = null,
+    maxLength: Int? = null,
 ) {
     Surface(tonalElevation = 3.dp, modifier = modifier.fillMaxWidth()) {
         Row(
@@ -80,6 +82,20 @@ fun ChatInputBar(
                 shape = RoundedCornerShape(24.dp),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                 keyboardActions = KeyboardActions(onSend = { if (canSend) onSend() }),
+                // Live counter once typing starts; turns error-coloured near the limit.
+                supportingText = if (maxLength != null && text.isNotEmpty()) {
+                    {
+                        Text(
+                            "${text.length} / $maxLength",
+                            color = if (text.length >= maxLength - 20) MaterialTheme.colorScheme.error
+                            else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.fillMaxWidth(),
+                            textAlign = TextAlign.End,
+                        )
+                    }
+                } else {
+                    null
+                },
                 modifier = Modifier.weight(1f),
             )
             FilledIconButton(onClick = onSend, enabled = canSend) {

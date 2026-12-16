@@ -1,5 +1,6 @@
 package com.example.teasteassement.feature.chat.presentation
 
+import com.example.teasteassement.feature.chat.presentation.components.OffTopicNotice
 import androidx.compose.foundation.layout.size
 import com.example.teasteassement.feature.chat.presentation.components.GroupPickerSheet
 import com.example.teasteassement.feature.chat.presentation.components.GroupDiningBar
@@ -157,6 +158,14 @@ fun ChatScreen(
                 }
             }
 
+            state.offTopicNotice?.let { notice ->
+                OffTopicNotice(
+                    notice = notice,
+                    onSuggestionClick = { onEvent(ChatUiEvent.OffTopicSuggestionClicked(it)) },
+                    onDismiss = { onEvent(ChatUiEvent.OffTopicDismissed) },
+                    modifier = Modifier.padding(top = 6.dp),
+                )
+            }
             GroupDiningBar(
                 groupLabel = state.groupLabel,
                 isGroupMode = state.isGroupMode,
@@ -173,6 +182,7 @@ fun ChatScreen(
             )
             ChatInputBar(
                 onScanMenu = onScanMenu,
+                maxLength = state.maxInputLength,
                 text = state.inputText,
                 canSend = state.canSend,
                 isSending = state.isSending,

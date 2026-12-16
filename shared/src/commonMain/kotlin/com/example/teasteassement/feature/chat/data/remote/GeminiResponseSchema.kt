@@ -21,13 +21,17 @@ internal object GeminiResponseSchema {
     val assistantReply: JsonObject = buildJsonObject {
         put("type", "OBJECT")
         putJsonObject("properties") {
+            putJsonObject("isOffTopic") {
+                put("type", "BOOLEAN")
+                put("description", "true if the user's message is NOT about food, restaurants, menus, dining or bookings in Metro Vancouver")
+            }
             putJsonObject("reply") {
                 put("type", "STRING")
                 put("description", "Warm, natural Hong Kong Cantonese (廣東話) reply to the user.")
             }
             putJsonObject("restaurants") {
                 put("type", "ARRAY")
-                put("description", "Real Metro Vancouver, BC restaurant suggestions; empty when not recommending.")
+                put("description", "1-3 real Metro Vancouver, BC restaurant suggestions; empty when not recommending or off-topic.")
                 putJsonObject("items") {
                     put("type", "OBJECT")
                     putJsonObject("properties") {
@@ -57,8 +61,9 @@ internal object GeminiResponseSchema {
                 }
             }
         }
-        putJsonArray("required") { add("reply"); add("restaurants") }
-        putJsonArray("propertyOrdering") { add("reply"); add("restaurants") }
+        putJsonArray("required") { add("isOffTopic"); add("reply"); add("restaurants") }
+        // isOffTopic first: the model commits to the verdict before writing anything long.
+        putJsonArray("propertyOrdering") { add("isOffTopic"); add("reply"); add("restaurants") }
     }
 
     private fun JsonObjectBuilder.stringProp(name: String, description: String) {

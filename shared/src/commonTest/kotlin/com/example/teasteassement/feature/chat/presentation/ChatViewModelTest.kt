@@ -1,5 +1,8 @@
 package com.example.teasteassement.feature.chat.presentation
 
+import kotlin.test.assertNotNull
+import kotlin.time.Duration.Companion.seconds
+import com.example.teasteassement.fakes.FakeClock
 import com.example.teasteassement.feature.profile.domain.usecase.ObserveFriendProfilesUseCase
 import com.example.teasteassement.feature.profile.domain.model.SpicyLevel
 import com.example.teasteassement.feature.profile.domain.model.ShareableTasteProfile
@@ -56,6 +59,7 @@ class ChatViewModelTest {
     private val chatRepository = FakeChatRepository()
     private val profileRepository = FakeTasteProfileRepository()
     private val friendRepository = FakeFriendProfileRepository()
+    private val clock = FakeClock()
 
     @BeforeTest
     fun setUp() {
@@ -72,6 +76,7 @@ class ChatViewModelTest {
         sendMessage = SendMessageUseCase(chatRepository, profileRepository),
         clearChatHistory = ClearChatHistoryUseCase(chatRepository),
         observeFriends = ObserveFriendProfilesUseCase(friendRepository),
+        clock = clock,
     )
 
     /** Creates the ViewModel and keeps its uiState "hot" like a visible screen would. */
@@ -185,6 +190,7 @@ class ChatViewModelTest {
         assertEquals(SpicyLevel.NONE, group.maxSpiceLevel)
 
         viewModel.onEvent(ChatUiEvent.GroupModeCleared)
+        clock.advanceBy(3.seconds) // past the anti-spam cooldown
         viewModel.onEvent(ChatUiEvent.QuickPromptClicked("咁我自己食呢？"))
         advanceUntilIdle()
 
@@ -204,6 +210,56 @@ class ChatViewModelTest {
 
         assertNull(chatRepository.groups.last(), "a deleted friend must not be sent to the AI")
         assertTrue(viewModel.uiState.value.diningFriends.isEmpty())
+    }
+
+    @Test
+    fun rapidRepeatSendsAreIgnoredUntilTheCooldownPasses() = runTest {
+        val viewModel = createObservedViewModel()
+
+        viewModel.onEvent(ChatUiEvent.QuickPromptClicked("想食拉麵"))
+        advanceUntilIdle()
+        clock.advanceBy(1.seconds)
+        viewModel.onEvent(ChatUiEvent.InputChanged("再問多次"))
+        viewModel.onEvent(ChatUiEvent.SendClicked)
+        advanceUntilIdle()
+
+        assertEquals(1, chatRepository.sentRequests.size, "second tap within 3 s costs nothing")
+        assertEquals("再問多次", viewModel.uiState.value.inputText, "the blocked text stays in the box")
+
+        clock.advanceBy(2.seconds)
+        viewModel.onEvent(ChatUiEvent.SendClicked)
+        advanceUntilIdle()
+        assertEquals(2, chatRepository.sentRequests.size)
+    }
+
+    @Test
+    fun typingIsCappedAtTheLimit() = runTest {
+        val viewModel = createObservedViewModel()
+
+        viewModel.onEvent(ChatUiEvent.InputChanged("a".repeat(250)))
+
+        assertEquals(200, viewModel.uiState.value.inputText.length)
+    }
+
+    @Test
+    fun offTopicShowsANoticeNotAnErrorAndSuggestionsSendADiningQuestion() = runTest {
+        val viewModel = createObservedViewModel()
+
+        viewModel.onEvent(ChatUiEvent.InputChanged("幫我寫code"))
+        viewModel.onEvent(ChatUiEvent.SendClicked)
+        advanceUntilIdle()
+
+        val notice = assertNotNull(viewModel.uiState.value.offTopicNotice)
+        assertTrue(notice.isLocal)
+        assertNull(viewModel.uiState.value.errorMessage, "no red error banner")
+        assertTrue(chatRepository.sentRequests.isEmpty(), "blocked on device")
+
+        clock.advanceBy(3.seconds)
+        viewModel.onEvent(ChatUiEvent.OffTopicSuggestionClicked(notice.suggestions.first()))
+        advanceUntilIdle()
+
+        assertNull(viewModel.uiState.value.offTopicNotice)
+        assertEquals(listOf(notice.suggestions.first()), chatRepository.sentRequests.map { it.first })
     }
 
     @Test

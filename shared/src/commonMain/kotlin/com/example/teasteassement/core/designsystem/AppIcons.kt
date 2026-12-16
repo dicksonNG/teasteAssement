@@ -1,5 +1,6 @@
 package com.example.teasteassement.core.designsystem
 
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.DirectionsWalk
@@ -99,6 +100,7 @@ object AppIcons {
     val Verified: ImageVector get() = Icons.Rounded.CheckCircle
     val Warning: ImageVector get() = Icons.Rounded.Warning
     val Error: ImageVector get() = Icons.Rounded.ErrorOutline
+    val Info: ImageVector get() = Icons.Rounded.Info
     val Sparkle: ImageVector get() = Icons.Rounded.AutoAwesome
     val Tip: ImageVector get() = Icons.Outlined.Lightbulb
     val Reviews: ImageVector get() = Icons.Rounded.Forum

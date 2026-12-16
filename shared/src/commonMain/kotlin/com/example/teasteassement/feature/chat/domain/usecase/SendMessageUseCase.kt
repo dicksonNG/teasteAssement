@@ -1,5 +1,6 @@
 package com.example.teasteassement.feature.chat.domain.usecase
 
+import com.example.teasteassement.feature.chat.domain.guard.DiningQueryGuard
 import com.example.teasteassement.feature.profile.domain.model.FriendProfile
 import com.example.teasteassement.feature.profile.domain.group.GroupTasteMerger
 import com.example.teasteassement.feature.chat.domain.model.ChatError
@@ -23,6 +24,11 @@ class SendMessageUseCase(
     ): Result<ChatMessage> {
         val trimmed = text.trim()
         if (trimmed.isEmpty()) return Result.failure(ChatError.EmptyMessage)
+        // Zero-cost pre-filter: off-topic or over-long input never reaches the network.
+        val verdict = DiningQueryGuard.check(trimmed)
+        if (verdict is DiningQueryGuard.Result.Blocked) {
+            return Result.failure(ChatError.OffTopic(DiningQueryGuard.refusalMessage(verdict.reason), isLocal = true))
+        }
         val profile = tasteProfileRepository.observeTasteProfile().first()
         val group = diningFriends.takeIf { it.isNotEmpty() }?.let { GroupTasteMerger.merge(profile, it) }
         return chatRepository.sendMessage(trimmed, profile, isRetry, group)

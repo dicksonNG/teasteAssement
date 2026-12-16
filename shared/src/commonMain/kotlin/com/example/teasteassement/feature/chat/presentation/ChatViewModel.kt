@@ -1,5 +1,9 @@
 package com.example.teasteassement.feature.chat.presentation
 
+import com.example.teasteassement.feature.chat.domain.guard.DiningQueryGuard
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
+import kotlin.time.Clock
 import com.example.teasteassement.feature.profile.domain.usecase.ObserveFriendProfilesUseCase
 import com.example.teasteassement.feature.profile.domain.model.FriendProfile
 import androidx.lifecycle.ViewModel
@@ -26,6 +30,7 @@ class ChatViewModel(
     private val sendMessage: SendMessageUseCase,
     private val clearChatHistory: ClearChatHistoryUseCase,
     observeFriends: ObserveFriendProfilesUseCase,
+    private val clock: Clock,
 ) : ViewModel() {
 
     /** Screen-local state that isn't persisted. */
@@ -37,7 +42,11 @@ class ChatViewModel(
         /** Friends joining this meal (飯局模式). Not persisted: each meal starts as just me. */
         val selectedFriendIds: Set<Long> = emptySet(),
         val showGroupPicker: Boolean = false,
+        val offTopicNotice: OffTopicNoticeUi? = null,
     )
+
+    /** Time of the last submission, for the anti-spam cooldown. */
+    private var lastSubmitAt: Instant? = null
 
     private val localState = MutableStateFlow(LocalState())
 
@@ -67,6 +76,7 @@ class ChatViewModel(
             showClearConfirmation = local.showClearConfirmation,
             groupFriends = friends.map { GroupFriendUi(it.id, it.nickname, isSelected = it.id in local.selectedFriendIds) },
             showGroupPicker = local.showGroupPicker,
+            offTopicNotice = local.offTopicNotice,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -76,7 +86,8 @@ class ChatViewModel(
 
     fun onEvent(event: ChatUiEvent) {
         when (event) {
-            is ChatUiEvent.InputChanged -> localState.update { it.copy(inputText = event.text) }
+            // Hard limit while typing; the guard re-checks pasted / programmatic text.
+            is ChatUiEvent.InputChanged -> localState.update { it.copy(inputText = event.text.take(DiningQueryGuard.MAX_LENGTH)) }
             ChatUiEvent.SendClicked -> send(localState.value.inputText)
             is ChatUiEvent.QuickPromptClicked -> send(event.prompt)
             is ChatUiEvent.RestaurantCardToggled -> localState.update {
@@ -104,6 +115,8 @@ class ChatViewModel(
                 it.copy(selectedFriendIds = if (event.friendId in ids) ids - event.friendId else ids + event.friendId)
             }
             ChatUiEvent.GroupModeCleared -> localState.update { it.copy(selectedFriendIds = emptySet()) }
+            is ChatUiEvent.OffTopicSuggestionClicked -> send(event.prompt)
+            ChatUiEvent.OffTopicDismissed -> localState.update { it.copy(offTopicNotice = null) }
             ChatUiEvent.ImportFriendsClicked -> {
                 localState.update { it.copy(showGroupPicker = false) }
                 emit(ChatUiEffect.NavigateToProfile)
@@ -115,7 +128,16 @@ class ChatViewModel(
         val trimmed = text.trim()
         if (trimmed.isEmpty() || localState.value.sendStatus == SendStatus.Sending) return
 
-        localState.update { it.copy(inputText = "", sendStatus = SendStatus.Sending) }
+        // Client-side cooldown: rapid repeat taps don't each cost an AI request.
+        val now = clock.now()
+        val last = lastSubmitAt
+        if (last != null && now - last < SEND_COOLDOWN) {
+            emit(ChatUiEffect.ShowSnackbar("慢慢嚟，等幾秒先再問啦"))
+            return
+        }
+        lastSubmitAt = now
+
+        localState.update { it.copy(inputText = "", sendStatus = SendStatus.Sending, offTopicNotice = null) }
         request(trimmed, isRetry = false)
     }
 
@@ -133,6 +155,13 @@ class ChatViewModel(
             sendMessage(trimmed, isRetry, diningFriends)
                 .onSuccess { localState.update { it.copy(sendStatus = SendStatus.Idle) } }
                 .onFailure { error ->
+                    if (error is ChatError.OffTopic) {
+                        // Not an error: a friendly nudge back to dining, no retry button.
+                        localState.update {
+                            it.copy(sendStatus = SendStatus.Idle, offTopicNotice = OffTopicNoticeUi(error.userMessage, error.isLocal))
+                        }
+                        return@onFailure
+                    }
                     localState.update { state ->
                         state.copy(
                             sendStatus = SendStatus.Error(
@@ -162,5 +191,9 @@ class ChatViewModel(
 
     private fun emit(effect: ChatUiEffect) {
         viewModelScope.launch { _effects.send(effect) }
+    }
+
+    private companion object {
+        val SEND_COOLDOWN = 3.seconds
     }
 }

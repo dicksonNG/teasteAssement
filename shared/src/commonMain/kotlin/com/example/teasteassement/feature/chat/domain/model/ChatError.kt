@@ -15,6 +15,13 @@ sealed class ChatError(
         override val userMessage = "打少少字先啦～"
     }
 
+    /**
+     * Not about dining. [isLocal] = blocked on the device before any AI call (0 tokens);
+     * otherwise Gemini flagged it (`isOffTopic`). Off-topic turns are never stored, so they
+     * don't clutter the chat or the AI's context.
+     */
+    class OffTopic(override val userMessage: String, val isLocal: Boolean) : ChatError("Off-topic request")
+
     data object MissingApiKey : ChatError("Gemini API key is not configured") {
         override val userMessage =
             "未設定 Gemini API Key 呀～請喺 local.properties 加返 GEMINI_API_KEY 再重新 build。"

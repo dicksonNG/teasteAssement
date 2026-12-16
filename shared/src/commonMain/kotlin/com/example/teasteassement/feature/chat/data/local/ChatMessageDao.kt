@@ -26,6 +26,9 @@ interface ChatMessageDao {
     @Insert
     suspend fun insert(entity: ChatMessageEntity): Long
 
+    @Query("DELETE FROM chat_messages WHERE id = :id")
+    suspend fun deleteById(id: Long)
+
     @Query("DELETE FROM chat_messages")
     suspend fun clearAll()
 }

@@ -40,6 +40,8 @@ data class GenerationConfigDto(
     val temperature: Double? = null,
     /** Omitted when null (model default). */
     val thinkingConfig: ThinkingConfigDto? = null,
+    /** Hard cap on billed output tokens per reply. Omitted when null. */
+    val maxOutputTokens: Int? = null,
 )
 
 /** `thinkingBudget = 0` turns the model's hidden "thinking" off for faster replies. */
@@ -69,6 +71,8 @@ data class PromptFeedbackDto(
 
 @Serializable
 data class AssistantReplyDto(
+    /** Gemini's own guardrail: true when the question isn't about dining. */
+    val isOffTopic: Boolean = false,
     val reply: String,
     val restaurants: List<RestaurantSuggestionDto> = emptyList(),
 )

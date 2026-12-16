@@ -1,5 +1,6 @@
 package com.example.teasteassement.feature.chat.presentation
 
+import com.example.teasteassement.feature.chat.domain.guard.DiningQueryGuard
 import androidx.compose.runtime.Immutable
 
 @Immutable
@@ -13,12 +14,15 @@ data class ChatUiState(
     /** Saved friends for 飯局模式, with who is joining this meal. */
     val groupFriends: List<GroupFriendUi> = emptyList(),
     val showGroupPicker: Boolean = false,
+    /** Shown instead of an AI reply when a question isn't about dining. */
+    val offTopicNotice: OffTopicNoticeUi? = null,
     val quickPrompts: List<String> = DefaultQuickPrompts,
 ) {
     val isSending: Boolean get() = sendStatus is SendStatus.Sending
     val errorMessage: String? get() = (sendStatus as? SendStatus.Error)?.message
     val canRetry: Boolean get() = (sendStatus as? SendStatus.Error)?.retryText != null
     val canSend: Boolean get() = inputText.isNotBlank() && !isSending
+    val maxInputLength: Int get() = DiningQueryGuard.MAX_LENGTH
     val canClear: Boolean get() = messages.isNotEmpty() && !isSending
     val diningFriends: List<GroupFriendUi> get() = groupFriends.filter { it.isSelected }
     val isGroupMode: Boolean get() = diningFriends.isNotEmpty()
@@ -33,6 +37,19 @@ data class ChatUiState(
             "想食清淡少少、唔好太貴",
             "Richmond 有冇正宗港式茶餐廳？",
         )
+    }
+}
+
+/** "I only help with dining" card with chips that steer back on topic. */
+@Immutable
+data class OffTopicNoticeUi(
+    val message: String,
+    /** true = blocked on the device (no AI call was made). */
+    val isLocal: Boolean,
+    val suggestions: List<String> = DefaultSuggestions,
+) {
+    companion object {
+        val DefaultSuggestions = listOf("Coquitlam 有咩好食？", "想食唔太辣嘅川菜", "Richmond 有冇抵食點心？")
     }
 }
 
@@ -105,6 +122,10 @@ sealed interface ChatUiEvent {
     data class GroupFriendToggled(val friendId: Long) : ChatUiEvent
     data object GroupModeCleared : ChatUiEvent
     data object ImportFriendsClicked : ChatUiEvent
+
+    // Off-topic guardrail
+    data class OffTopicSuggestionClicked(val prompt: String) : ChatUiEvent
+    data object OffTopicDismissed : ChatUiEvent
 }
 
 sealed interface ChatUiEffect {
