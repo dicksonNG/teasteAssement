@@ -1,5 +1,6 @@
 package com.example.teasteassement.feature.chat.data.remote
 
+import com.example.teasteassement.feature.profile.domain.group.GroupDiningContext
 import com.example.teasteassement.feature.chat.domain.model.GeoPoint
 import com.example.teasteassement.feature.profile.domain.model.BudgetLevel
 import com.example.teasteassement.feature.profile.domain.model.DietaryRestriction
@@ -13,7 +14,11 @@ import com.example.teasteassement.feature.profile.domain.model.TasteProfile
 internal object GeminiPromptFactory {
 
     /** @param userLocation approximate position (if the user allowed it) for "附近" questions. */
-    fun systemInstruction(profile: TasteProfile, userLocation: GeoPoint? = null): String = buildString {
+    fun systemInstruction(
+        profile: TasteProfile,
+        userLocation: GeoPoint? = null,
+        group: GroupDiningContext? = null,
+    ): String = buildString {
         appendLine("你係一個親切、貼地嘅飲食同生活小助手，好似一個住咗喺溫哥華好多年嘅香港朋友。")
         appendLine("一定要用自然、溫暖嘅香港廣東話（繁體中文口語）回覆，可以夾少少英文餐廳名或者地名，語氣輕鬆友善。")
         appendLine()
@@ -31,6 +36,7 @@ internal object GeminiPromptFactory {
         appendLine("- restaurants：推介時俾 1–4 間；淨係傾偈或者唔需要推介就俾空陣列。")
         appendLine("- reason：用一兩句廣東話講點解啱呢位用戶。")
         appendLine("- 尊重用戶嘅飲食限制，絕對唔好推介佢哋唔食得嘅嘢。")
+        appendLine("- 唔好用任何 emoji 或者表情符號（App 會自己用圖示），reply 同所有卡片欄位都係純文字。")
         appendLine()
         userLocation?.let { location ->
             appendLine("【用戶大概位置】")
@@ -40,6 +46,22 @@ internal object GeminiPromptFactory {
         }
         appendLine("【用戶口味檔案】")
         append(tasteProfileSummary(profile))
+        group?.let {
+            appendLine()
+            append(groupSummary(it))
+        }
+    }
+
+    /** 飯局模式: the merged constraints win over the user's own profile where they are stricter. */
+    fun groupSummary(group: GroupDiningContext): String = buildString {
+        appendLine("【今次飯局：${group.dinerCount} 位一齊食（${group.dinerNicknames.joinToString("、")}）】")
+        appendLine("推介一定要啱晒全枱人，以下係合併咗所有人之後嘅條件，同上面用戶口味有衝突時以呢度為準：")
+        appendLine("- 全枱飲食限制（任何一位有都要避開）：${group.dietaryRestrictions.joinToString("、") { it.label }.ifEmpty { "冇" }}")
+        appendLine("- 全枱唔食／唔鍾意：${group.dislikes.joinToString("、").ifEmpty { "冇" }}")
+        appendLine("- 辣度上限（以最怕辣嗰位為準）：${group.maxSpiceLevel.label}")
+        appendLine("- 預算上限（以最低嗰位為準）：" + (group.budgetPerPersonCad?.let { "每位 CAD \$$it 以內" } ?: "冇特別限制"))
+        appendLine("- 菜系：${group.cuisineSummary}")
+        appendLine("- 揀啱 ${group.dinerCount} 個人坐得落、方便分享嘅餐廳；reason 要講點樣照顧到唔同人（可以點名）。")
     }
 
     /** Cantonese summary of the user's taste profile, shared with the menu scanner prompt. */

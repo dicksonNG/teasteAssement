@@ -1,5 +1,10 @@
 package com.example.teasteassement.feature.chat.data
 
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+import com.example.teasteassement.feature.chat.data.remote.dto.ThinkingConfigDto
+import com.example.teasteassement.feature.chat.data.remote.dto.GenerationConfigDto
+import com.example.teasteassement.core.network.AppJson
 import com.example.teasteassement.core.network.createHttpClient
 import com.example.teasteassement.fakes.testMockEngine
 import com.example.teasteassement.feature.chat.data.remote.GeminiApi
@@ -22,7 +27,7 @@ import kotlin.test.assertFailsWith
 /**
  * 📘 LESSON 5 — Fake servers & virtual time
  *
- * GeminiApi retries 503/429 after 1s then 2s, then tries a fallback model.
+ * GeminiApi retries 503 after 1s then 2s (429 is not retried), then tries a fallback model.
  * Testing this against the real API would be slow and random. Instead:
  *  - A [MockEngine] returns a scripted list of status codes, one per request.
  *  - `runTest` uses VIRTUAL time: `delay(2000)` completes instantly, but
@@ -71,11 +76,39 @@ class GeminiApiTest {
         assertEquals(3_000, currentTime, "waited 1s + 2s of virtual time")
     }
 
+    /** Regression: retrying a 429 within seconds only burned more of a per-minute quota. */
     @Test
-    fun rateLimit429IsAlsoRetried() = runTest {
+    fun quota429IsNotRetriedButTheFallbackModelIsTried() = runTest {
         geminiWithServer(HttpStatusCode.TooManyRequests, HttpStatusCode.OK).generateContent(request)
 
-        assertEquals(2, calledModels.size)
+        assertEquals(listOf("primary", "backup"), calledModels)
+        assertEquals(0, currentTime, "no back-off delay for a quota error")
+    }
+
+    @Test
+    fun whenTheFallbackAlsoFailsTheQuotaErrorIsReported() = runTest {
+        val gemini = geminiWithServer(HttpStatusCode.TooManyRequests, HttpStatusCode.NotFound)
+
+        val error = assertFailsWith<ResponseException> { gemini.generateContent(request) }
+
+        assertEquals(HttpStatusCode.TooManyRequests, error.response.status)
+    }
+
+    @Test
+    fun defaultTimeoutsAllowForSlowFreeTierReplies() {
+        val config = GeminiConfig(apiKey = "k", model = "m")
+        // Measured 27–52 s per reply on a free-tier key; 30 s cut replies off just before they arrived.
+        assertTrue(config.primaryTimeoutMillis >= 60_000)
+    }
+
+    @Test
+    fun thinkingBudgetIsSentAndOmittedWhenUnset() {
+        val schema = kotlinx.serialization.json.JsonObject(emptyMap())
+        val off = AppJson.encodeToString(GenerationConfigDto.serializer(), GenerationConfigDto("application/json", schema, thinkingConfig = ThinkingConfigDto(0)))
+        val default = AppJson.encodeToString(GenerationConfigDto.serializer(), GenerationConfigDto("application/json", schema))
+
+        assertTrue("\"thinkingConfig\":{\"thinkingBudget\":0}" in off, off)
+        assertFalse("thinkingConfig" in default, default)
     }
 
     @Test

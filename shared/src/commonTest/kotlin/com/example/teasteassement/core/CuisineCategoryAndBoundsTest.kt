@@ -1,6 +1,7 @@
 package com.example.teasteassement.core
 
-import com.example.teasteassement.core.designsystem.cuisineEmoji
+import com.example.teasteassement.core.designsystem.CuisineCategory
+import com.example.teasteassement.core.designsystem.cuisineCategory
 import com.example.teasteassement.feature.chat.data.geocoding.MetroVancouverBounds
 import com.example.teasteassement.feature.chat.domain.model.GeoPoint
 import kotlin.test.Test
@@ -17,21 +18,21 @@ import kotlin.test.assertTrue
  * For range checks (like a bounding box), test just inside, exactly on, and just
  * outside the boundary — that's where off-by-one bugs hide.
  */
-class CuisineEmojiAndBoundsTest {
+class CuisineCategoryAndBoundsTest {
 
     @Test
-    fun cuisineLabelsMapToExpectedEmoji() {
+    fun cuisineLabelsMapToExpectedCategory() {
         val cases = mapOf(
-            "壽司" to "🍣",
-            "日式拉麵" to "🍜",
-            "雲南米線" to "🍜", // regression: used to fall back to 🍽️
-            "日式丼飯" to "🍱", // regression: used to fall back to 🍽️
-            "港式茶餐廳" to "🍳",
-            "Korean BBQ" to "🍲",
-            "Something unknown" to "🍽️",
+            "壽司" to CuisineCategory.SUSHI,
+            "日式拉麵" to CuisineCategory.NOODLES,
+            "雲南米線" to CuisineCategory.NOODLES, // regression: used to fall back to the generic icon
+            "日式丼飯" to CuisineCategory.JAPANESE, // regression: used to fall back to the generic icon
+            "港式茶餐廳" to CuisineCategory.HK_CAFE,
+            "Korean BBQ" to CuisineCategory.HOT_POT,
+            "Something unknown" to CuisineCategory.GENERAL,
         )
         cases.forEach { (cuisine, expected) ->
-            assertEquals(expected, cuisineEmoji(cuisine), "cuisine = $cuisine")
+            assertEquals(expected, cuisineCategory(cuisine), "cuisine = $cuisine")
         }
     }
 

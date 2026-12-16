@@ -1,5 +1,6 @@
 package com.example.teasteassement.core.designsystem
 
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -21,14 +22,21 @@ fun OpenStatusPill(isOpen: Boolean, text: String, modifier: Modifier = Modifier)
     } else {
         MaterialTheme.colorScheme.errorContainer to MaterialTheme.colorScheme.onErrorContainer
     }
-    Pill(text = (if (isOpen) "🟢 " else "🔴 ") + text, container = container, content = content, modifier = modifier)
+    Pill(
+        icon = if (isOpen) AppIcons.Verified else AppIcons.Error,
+        text = text,
+        container = container,
+        content = content,
+        modifier = modifier,
+    )
 }
 
-/** 「📍 2.4 km · 開車約 6 分鐘」 pill. */
+/** 「2.4 km · 開車約 6 分鐘」 pill with a walking / driving icon. */
 @Composable
 fun DistancePill(text: String, modifier: Modifier = Modifier) {
     Pill(
-        text = "📍 $text",
+        icon = if ("行路" in text) AppIcons.Walk else AppIcons.Car,
+        text = text,
         container = MaterialTheme.colorScheme.surfaceVariant,
         content = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = modifier,
@@ -36,13 +44,14 @@ fun DistancePill(text: String, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun Pill(text: String, container: Color, content: Color, modifier: Modifier) {
+private fun Pill(icon: ImageVector, text: String, container: Color, content: Color, modifier: Modifier) {
     Surface(color = container, contentColor = content, shape = RoundedCornerShape(50), modifier = modifier) {
-        Text(
+        IconText(
+            icon = icon,
             text = text,
             style = MaterialTheme.typography.labelMedium,
+            iconSize = 14.dp,
             maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
         )
     }

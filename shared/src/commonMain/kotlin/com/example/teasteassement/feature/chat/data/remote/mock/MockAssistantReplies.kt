@@ -23,7 +23,7 @@ class MockAssistantReplies {
     }
 
     private fun noodles() = AssistantReplyDto(
-        reply = "$BANNER 攰嘅時候飲啖熱湯真係好舒服 🍜 幫你揀咗三間湯麵，由濃郁豚骨到清啲嘅越南粉都有，睇下邊間啱心水！",
+        reply = "$BANNER 攰嘅時候飲啖熱湯真係好舒服，幫你揀咗三間湯麵，由濃郁豚骨到清啲嘅越南粉都有，睇下邊間啱心水！",
         restaurants = listOf(
             RestaurantSuggestionDto(
                 name = "示範拉麵屋 Demo Ramen House",
@@ -62,7 +62,7 @@ class MockAssistantReplies {
     )
 
     private fun japanese() = AssistantReplyDto(
-        reply = "$BANNER Coquitlam 一帶都有唔少日本嘢㗎 🍣 幫你揀咗兩間比較穩陣嘅，仲有一間我唔太肯定地址，記得睇下有冇「已核實」。",
+        reply = "$BANNER Coquitlam 一帶都有唔少日本嘢㗎，幫你揀咗兩間比較穩陣嘅，仲有一間我唔太肯定地址，記得睇下有冇「已核實」。",
         restaurants = listOf(
             RestaurantSuggestionDto(
                 name = "示範壽司 Demo Sushi Coquitlam",
@@ -101,7 +101,7 @@ class MockAssistantReplies {
     )
 
     private fun lightAndCheap() = AssistantReplyDto(
-        reply = "$BANNER 想食清淡又唔貴？港式粥麵同茶餐廳就最啱啦 😋",
+        reply = "$BANNER 想食清淡又唔貴？港式粥麵同茶餐廳就最啱啦！",
         restaurants = listOf(
             RestaurantSuggestionDto(
                 name = "示範粥麵家 Demo Congee House",
@@ -129,6 +129,6 @@ class MockAssistantReplies {
     )
 
     private companion object {
-        const val BANNER = "🧪【示範模式｜AI 伺服器太繁忙】以下係測試用示範資料，餐廳名係虛構，地址係真實地標。\n"
+        const val BANNER = "【示範模式｜AI 伺服器太繁忙】以下係測試用示範資料，餐廳名係虛構，地址係真實地標。\n"
     }
 }

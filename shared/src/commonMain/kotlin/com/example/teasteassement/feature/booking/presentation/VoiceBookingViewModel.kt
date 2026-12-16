@@ -131,7 +131,7 @@ class VoiceBookingViewModel(
                 createdAtMillis = 0,
             )
             val message = addBookingToCalendar(record).fold(
-                onSuccess = { "📅 已經開咗日曆，記得確認儲存！" },
+                onSuccess = { "已經開咗日曆，記得確認儲存！" },
                 onFailure = { (it as? CalendarError)?.userMessage ?: "加入日曆失敗，請再試一次。" },
             )
             _uiState.update { it.copy(isAddingToCalendar = false, calendarMessage = message) }

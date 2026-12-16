@@ -1,57 +1,130 @@
 package com.example.teasteassement.core.designsystem
 
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.DirectionsWalk
+import androidx.compose.material.icons.automirrored.rounded.Send
+import androidx.compose.material.icons.outlined.Lightbulb
+import androidx.compose.material.icons.outlined.StickyNote2
+import androidx.compose.material.icons.rounded.AttachMoney
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.BakeryDining
+import androidx.compose.material.icons.rounded.Block
+import androidx.compose.material.icons.rounded.CameraAlt
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.ContentPaste
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Directions
+import androidx.compose.material.icons.rounded.DirectionsCar
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.Event
+import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.Forum
+import androidx.compose.material.icons.rounded.Group
+import androidx.compose.material.icons.rounded.Icecream
+import androidx.compose.material.icons.rounded.LocalCafe
+import androidx.compose.material.icons.rounded.LocalDining
+import androidx.compose.material.icons.rounded.LocalFireDepartment
+import androidx.compose.material.icons.rounded.LocalPizza
+import androidx.compose.material.icons.rounded.LunchDining
+import androidx.compose.material.icons.rounded.Map
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Phone
+import androidx.compose.material.icons.rounded.PhoneInTalk
+import androidx.compose.material.icons.rounded.PhotoLibrary
+import androidx.compose.material.icons.rounded.Place
+import androidx.compose.material.icons.rounded.RamenDining
+import androidx.compose.material.icons.rounded.Receipt
+import androidx.compose.material.icons.rounded.Restaurant
+import androidx.compose.material.icons.rounded.RestaurantMenu
+import androidx.compose.material.icons.rounded.RiceBowl
+import androidx.compose.material.icons.rounded.Science
+import androidx.compose.material.icons.rounded.SetMeal
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.SmartToy
+import androidx.compose.material.icons.rounded.SoupKitchen
+import androidx.compose.material.icons.rounded.Spa
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.StarOutline
+import androidx.compose.material.icons.rounded.TakeoutDining
+import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.graphics.vector.addPathNodes
-import androidx.compose.ui.unit.dp
 
 /**
- * Small in-house icon set (Material Symbols paths, Apache 2.0) so we don't need
- * the deprecated material-icons artifact. Icons are tinted by `Icon`.
+ * The app's single icon vocabulary (Material Icons, Rounded style; Outlined where noted).
+ * UI never uses emojis as icons — pick from here so meaning and style stay consistent.
  */
 object AppIcons {
-    val Send: ImageVector by lazy { icon("Send", "M2.01,21L23,12 2.01,3 2,10l15,2 -15,2z") }
-    val Delete: ImageVector by lazy {
-        icon("Delete", "M6,19c0,1.1 0.9,2 2,2h8c1.1,0 2,-0.9 2,-2V7H6v12zM19,4h-3.5l-1,-1h-5l-1,1H5v2h14V4z")
-    }
-    val ArrowBack: ImageVector by lazy {
-        icon("ArrowBack", "M20,11H7.83l5.59,-5.59L12,4l-8,8 8,8 1.41,-1.41L7.83,13H20v-2z")
-    }
-    val Person: ImageVector by lazy {
-        icon(
-            "Person",
-            "M12,12c2.21,0 4,-1.79 4,-4s-1.79,-4 -4,-4 -4,1.79 -4,4 1.79,4 4,4zM12,14c-2.67,0 -8,1.34 -8,4v2h16v-2c0,-2.66 -5.33,-4 -8,-4z",
-        )
-    }
-    val Place: ImageVector by lazy {
-        icon(
-            "Place",
-            "M12,2C8.13,2 5,5.13 5,9c0,5.25 7,13 7,13s7,-7.75 7,-13c0,-3.87 -3.13,-7 -7,-7zM12,11.5c-1.38,0 -2.5,-1.12 -2.5,-2.5s1.12,-2.5 2.5,-2.5 2.5,1.12 2.5,2.5 -1.12,2.5 -2.5,2.5z",
-        )
-    }
-    val ExpandMore: ImageVector by lazy { icon("ExpandMore", "M16.59,8.59L12,13.17 7.41,8.59 6,10l6,6 6,-6z") }
-    val Close: ImageVector by lazy {
-        icon(
-            "Close",
-            "M19,6.41L17.59,5 12,10.59 6.41,5 5,6.41 10.59,12 5,17.59 6.41,19 12,13.41 17.59,19 19,17.59 13.41,12z",
-        )
-    }
-    val Check: ImageVector by lazy { icon("Check", "M9,16.17L4.83,12l-1.42,1.41L9,19 21,7l-1.41,-1.41z") }
-    val Event: ImageVector by lazy {
-        icon(
-            "Event",
-            "M17,12h-5v5h5v-5zM16,1v2H8V1H6v2H5c-1.11,0 -1.99,0.9 -1.99,2L3,19c0,1.1 0.89,2 2,2h14c1.1,0 2,-0.9 2,-2V5c0,-1.1 -0.9,-2 -2,-2h-1V1h-2zM19,19H5V8h14v11z",
-        )
-    }
-    val Add: ImageVector by lazy { icon("Add", "M19,13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z") }
+    // Navigation & actions
+    val ArrowBack: ImageVector get() = Icons.AutoMirrored.Rounded.ArrowBack
+    val Send: ImageVector get() = Icons.AutoMirrored.Rounded.Send
+    val Close: ImageVector get() = Icons.Rounded.Close
+    val Delete: ImageVector get() = Icons.Rounded.Delete
+    val ExpandMore: ImageVector get() = Icons.Rounded.ExpandMore
+    val Check: ImageVector get() = Icons.Rounded.Check
+    val Share: ImageVector get() = Icons.Rounded.Share
+    val Import: ImageVector get() = Icons.Rounded.Download
+    val Copy: ImageVector get() = Icons.Rounded.ContentCopy
+    val Paste: ImageVector get() = Icons.Rounded.ContentPaste
 
-    private fun icon(name: String, pathData: String): ImageVector =
-        ImageVector.Builder(
-            name = name,
-            defaultWidth = 24.dp,
-            defaultHeight = 24.dp,
-            viewportWidth = 24f,
-            viewportHeight = 24f,
-        ).addPath(pathData = addPathNodes(pathData), fill = SolidColor(Color.Black)).build()
+    // People
+    val Person: ImageVector get() = Icons.Rounded.Person
+    val Group: ImageVector get() = Icons.Rounded.Group
+
+    // Places, maps & travel
+    val Place: ImageVector get() = Icons.Rounded.Place
+    val Map: ImageVector get() = Icons.Rounded.Map
+    val Directions: ImageVector get() = Icons.Rounded.Directions
+    val Walk: ImageVector get() = Icons.AutoMirrored.Rounded.DirectionsWalk
+    val Car: ImageVector get() = Icons.Rounded.DirectionsCar
+
+    // Booking & contact
+    val Event: ImageVector get() = Icons.Rounded.Event
+    val Phone: ImageVector get() = Icons.Rounded.Phone
+    val PhoneInTalk: ImageVector get() = Icons.Rounded.PhoneInTalk
+    val AiAgent: ImageVector get() = Icons.Rounded.SmartToy
+    val Note: ImageVector get() = Icons.Outlined.StickyNote2
+
+    // Camera & media
+    val Camera: ImageVector get() = Icons.Rounded.CameraAlt
+    val PhotoLibrary: ImageVector get() = Icons.Rounded.PhotoLibrary
+    val Menu: ImageVector get() = Icons.Rounded.RestaurantMenu
+
+    // Status & feedback
+    val Verified: ImageVector get() = Icons.Rounded.CheckCircle
+    val Warning: ImageVector get() = Icons.Rounded.Warning
+    val Error: ImageVector get() = Icons.Rounded.ErrorOutline
+    val Sparkle: ImageVector get() = Icons.Rounded.AutoAwesome
+    val Tip: ImageVector get() = Icons.Outlined.Lightbulb
+    val Reviews: ImageVector get() = Icons.Rounded.Forum
+    val Demo: ImageVector get() = Icons.Rounded.Science
+    val Star: ImageVector get() = Icons.Rounded.Star
+    val StarOutline: ImageVector get() = Icons.Rounded.StarOutline
+
+    // Taste attributes
+    val Spice: ImageVector get() = Icons.Rounded.LocalFireDepartment
+    val Budget: ImageVector get() = Icons.Rounded.AttachMoney
+    val Favorite: ImageVector get() = Icons.Rounded.Favorite
+    val Avoid: ImageVector get() = Icons.Rounded.Block
+    val Bill: ImageVector get() = Icons.Rounded.Receipt
+    val Dish: ImageVector get() = Icons.Rounded.LocalDining
+    val Restaurant: ImageVector get() = Icons.Rounded.Restaurant
+
+    // Cuisine placeholders (see cuisineIcon)
+    internal val Sushi: ImageVector get() = Icons.Rounded.SetMeal
+    internal val Noodles: ImageVector get() = Icons.Rounded.RamenDining
+    internal val RiceBowl: ImageVector get() = Icons.Rounded.RiceBowl
+    internal val DimSum: ImageVector get() = Icons.Rounded.TakeoutDining
+    internal val Cafe: ImageVector get() = Icons.Rounded.LocalCafe
+    internal val HotPot: ImageVector get() = Icons.Rounded.SoupKitchen
+    internal val Pizza: ImageVector get() = Icons.Rounded.LocalPizza
+    internal val Dessert: ImageVector get() = Icons.Rounded.Icecream
+    internal val Bakery: ImageVector get() = Icons.Rounded.BakeryDining
+    internal val Burger: ImageVector get() = Icons.Rounded.LunchDining
+    internal val Vegetarian: ImageVector get() = Icons.Rounded.Spa
 }

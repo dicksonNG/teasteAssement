@@ -1,5 +1,11 @@
 package com.example.teasteassement.navigation
 
+import androidx.navigation.NavDestination.Companion.hasRoute
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.LaunchedEffect
+import org.koin.compose.koinInject
+import com.example.teasteassement.core.deeplink.DeepLinkHandler
 import androidx.compose.animation.AnimatedContentTransitionScope.SlideDirection
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -29,7 +35,17 @@ import com.example.teasteassement.feature.profile.presentation.ProfileRoute
 fun AppNavHost(
     modifier: Modifier = Modifier,
     navController: NavHostController = rememberNavController(),
+    deepLinkHandler: DeepLinkHandler = koinInject(),
 ) {
+    // A tapped vancitydine://profile link → open the profile screen; its ViewModel then
+    // consumes the link and shows the import confirmation dialog.
+    val pendingProfileLink by deepLinkHandler.pendingProfileLink.collectAsState()
+    LaunchedEffect(pendingProfileLink) {
+        if (pendingProfileLink != null && navController.currentDestination?.hasRoute<ProfileDestination>() != true) {
+            navController.navigate(ProfileDestination) { launchSingleTop = true }
+        }
+    }
+
     NavHost(
         navController = navController,
         startDestination = ChatDestination,

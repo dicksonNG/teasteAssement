@@ -1,5 +1,8 @@
 package com.example.teasteassement.feature.booking.presentation.history
 
+import androidx.compose.foundation.layout.size
+import com.example.teasteassement.core.designsystem.ButtonIconLabel
+import com.example.teasteassement.core.designsystem.IconText
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -116,7 +119,7 @@ private fun EmptyHistory(modifier: Modifier = Modifier) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text("📅", style = MaterialTheme.typography.displayMedium)
+        Icon(AppIcons.Event, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(56.dp))
         Text("未有訂位紀錄", style = MaterialTheme.typography.titleLarge)
         Text(
             "叫 AI 幫你打電話訂到位之後，就會自動記錄喺度，仲可以一撳加入日曆。",
@@ -142,14 +145,13 @@ private fun BookingHistoryCard(
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.weight(1f),
                 )
-                StatusBadge(if (item.isPast) "已過期" else "✅ 已確認", highlight = !item.isPast)
+                StatusBadge(if (item.isPast) "已過期" else "已確認", highlight = !item.isPast)
             }
-            Text("📅 ${item.whenLabel} · ${item.partyLabel}", style = MaterialTheme.typography.bodyLarge)
-            item.address?.let {
-                Text("📍 $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Text("👤 ${item.customerName}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            item.specialNotes?.let { Text("📝 $it", style = MaterialTheme.typography.bodySmall) }
+            IconText(AppIcons.Event, "${item.whenLabel} · ${item.partyLabel}", style = MaterialTheme.typography.bodyLarge, iconTint = MaterialTheme.colorScheme.primary)
+            val muted = MaterialTheme.colorScheme.onSurfaceVariant
+            item.address?.let { IconText(AppIcons.Place, it, style = MaterialTheme.typography.bodySmall, color = muted, iconSize = 16.dp) }
+            IconText(AppIcons.Person, item.customerName, style = MaterialTheme.typography.bodySmall, color = muted, iconSize = 16.dp)
+            item.specialNotes?.let { IconText(AppIcons.Note, it, style = MaterialTheme.typography.bodySmall, iconSize = 16.dp) }
             Text(item.summary, style = MaterialTheme.typography.bodyMedium)
 
             if (item.transcriptLines.isNotEmpty()) {
@@ -173,7 +175,7 @@ private fun BookingHistoryCard(
                 FilledTonalButton(
                     onClick = { onEvent(BookingHistoryUiEvent.AddToCalendarClicked(item.id)) },
                     modifier = Modifier.weight(1f),
-                ) { Text("📅 加入日曆") }
+                ) { ButtonIconLabel(AppIcons.Event, "加入日曆") }
                 IconButton(onClick = { onEvent(BookingHistoryUiEvent.DeleteClicked(item.id)) }) {
                     Icon(AppIcons.Delete, contentDescription = "刪除紀錄")
                 }

@@ -59,7 +59,7 @@ class MenuScannerViewModel(
             }
             MenuScannerUiEvent.CopyOrderClicked -> {
                 val analysis = (_uiState.value.status as? MenuScanStatus.Success)?.analysis ?: return
-                _uiState.update { it.copy(copiedMessage = "📋 已複製點菜清單，可以直接俾侍應睇！") }
+                _uiState.update { it.copy(copiedMessage = "已複製點菜清單，可以直接俾侍應睇！") }
                 viewModelScope.launch { _effects.send(MenuScannerUiEffect.CopyToClipboard(analysis.orderListText)) }
             }
         }

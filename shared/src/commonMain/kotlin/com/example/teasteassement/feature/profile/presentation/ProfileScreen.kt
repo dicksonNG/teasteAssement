@@ -1,5 +1,8 @@
 package com.example.teasteassement.feature.profile.presentation
 
+import com.example.teasteassement.core.designsystem.IconText
+import org.koin.compose.koinInject
+import com.example.teasteassement.core.platform.ShareLauncher
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -61,6 +64,7 @@ import org.koin.compose.viewmodel.koinViewModel
 fun ProfileRoute(
     onBack: () -> Unit,
     viewModel: ProfileViewModel = koinViewModel(),
+    shareLauncher: ShareLauncher = koinInject(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -69,6 +73,10 @@ fun ProfileRoute(
         when (effect) {
             ProfileUiEffect.NavigateBack -> onBack()
             is ProfileUiEffect.ShowSnackbar -> snackbarHostState.showSnackbar(effect.message)
+            is ProfileUiEffect.ShareText ->
+                if (!shareLauncher.shareText(effect.title, effect.text)) {
+                    snackbarHostState.showSnackbar("開唔到分享功能")
+                }
         }
     }
 
@@ -131,13 +139,21 @@ fun ProfileScreen(
             ProfileSection("我嘅小習慣", "講多啲你嘅喜好，AI 推介時會記住") {
                 DynamicTagsEditor(state, onEvent)
             }
+            ProfileSection("分享我嘅口味卡", "傳俾朋友，佢哋約飯局時 AI 就會照顧埋你口味（只會分享辣度、預算、菜系同戒口）") {
+                ShareMyCardContent(state, onEvent)
+            }
+            ProfileSection("飯友口味名單", "匯入朋友嘅口味卡，喺傾偈頁開「飯局模式」就可以一齊揀餐廳") {
+                FriendsContent(state.friends, onEvent)
+            }
             Text(
-                text = "所有改動都會自動儲存 ✓",
+                text = "所有改動都會自動儲存",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.align(Alignment.CenterHorizontally).padding(bottom = 16.dp),
             )
         }
+        state.importDialog?.let { ImportFriendDialog(it, onEvent) }
+        state.friendPendingDelete?.let { DeleteFriendDialog(it, onEvent) }
     }
 }
 
@@ -152,7 +168,7 @@ private fun SaveStatusIndicator(status: SaveStatus, modifier: Modifier = Modifie
                 Spacer(Modifier.width(6.dp))
                 Text("儲存緊…", style = style)
             }
-            SaveStatus.Saved -> Text("✓ 已儲存", style = style, color = MaterialTheme.colorScheme.primary)
+            SaveStatus.Saved -> IconText(AppIcons.Check, "已儲存", style = style, color = MaterialTheme.colorScheme.primary, iconSize = 16.dp)
             SaveStatus.Failed -> Text("儲存失敗", style = style, color = MaterialTheme.colorScheme.error)
         }
     }
@@ -314,6 +330,8 @@ private fun ProfileScreenPreview() {
                 preferredCuisines = listOf("日本菜", "港式"),
                 dynamicTags = listOf("唔鍾意排隊"),
                 saveStatus = SaveStatus.Saved,
+                nickname = "阿明",
+                friends = listOf(FriendUi(1, "Karen", listOf(TasteLine(TasteLineKind.SPICE, "食辣：唔辣"), TasteLine(TasteLineKind.FAVORITE, "鍾意：粵菜、點心")))),
             ),
             onEvent = {},
             snackbarHostState = remember { SnackbarHostState() },

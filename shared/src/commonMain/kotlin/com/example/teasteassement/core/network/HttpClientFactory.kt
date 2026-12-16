@@ -31,9 +31,9 @@ fun createHttpClient(engine: HttpClientEngine, json: Json = AppJson, enableLoggi
         expectSuccess = true
         install(ContentNegotiation) { json(json) }
         install(HttpTimeout) {
-            requestTimeoutMillis = 60_000
+            requestTimeoutMillis = 90_000 // Gemini overrides per request (see GeminiConfig)
             connectTimeoutMillis = 15_000
-            socketTimeoutMillis = 60_000
+            socketTimeoutMillis = 90_000
         }
         if (enableLogging) install(Logging) {
             // SIMPLE prints to stdout (logcat / Xcode console); the default SLF4J

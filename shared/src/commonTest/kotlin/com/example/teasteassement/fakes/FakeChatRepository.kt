@@ -1,5 +1,6 @@
 package com.example.teasteassement.fakes
 
+import com.example.teasteassement.feature.profile.domain.group.GroupDiningContext
 import com.example.teasteassement.feature.chat.domain.model.ChatMessage
 import com.example.teasteassement.feature.chat.domain.model.MessageAuthor
 import com.example.teasteassement.feature.chat.domain.model.RestaurantCardInfo
@@ -27,14 +28,21 @@ class FakeChatRepository : ChatRepository {
 
     val sentRequests = mutableListOf<Pair<String, TasteProfile>>()
     val retryFlags = mutableListOf<Boolean>()
+    val groups = mutableListOf<GroupDiningContext?>()
     var clearCalls = 0
         private set
 
     override fun observeChatHistory(): Flow<List<ChatMessage>> = messages
 
-    override suspend fun sendMessage(text: String, profile: TasteProfile, isRetry: Boolean): Result<ChatMessage> {
+    override suspend fun sendMessage(
+        text: String,
+        profile: TasteProfile,
+        isRetry: Boolean,
+        group: GroupDiningContext?,
+    ): Result<ChatMessage> {
         sentRequests += text to profile
         retryFlags += isRetry
+        groups += group
         sendGate?.await()
 
         nextFailure?.let { error ->

@@ -1,5 +1,7 @@
 package com.example.teasteassement.feature.chat.presentation.components
 
+import androidx.compose.material3.Icon
+import com.example.teasteassement.core.designsystem.AppIcons
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -88,7 +90,14 @@ private fun AiBubbleShell(modifier: Modifier, content: @Composable () -> Unit) {
             color = MaterialTheme.colorScheme.tertiaryContainer,
             modifier = Modifier.size(32.dp),
         ) {
-            Box(contentAlignment = Alignment.Center) { Text("🥢") }
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    AppIcons.Restaurant,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onTertiaryContainer,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
         }
         Column(
             modifier = Modifier.widthIn(max = BubbleMaxWidth),

@@ -1,5 +1,8 @@
 package com.example.teasteassement.feature.menu.presentation
 
+import com.example.teasteassement.core.designsystem.ButtonIconLabel
+import com.example.teasteassement.core.designsystem.IconText
+import com.example.teasteassement.core.designsystem.AppIcons
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
@@ -104,7 +107,14 @@ fun MenuScannerSheet(
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("📷 影 Menu 幫手點菜", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                IconText(
+                    icon = AppIcons.Camera,
+                    text = "影 Menu 幫手點菜",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    iconSize = 24.dp,
+                    iconTint = MaterialTheme.colorScheme.primary,
+                )
                 Text(
                     state.restaurantName ?: "影低餐牌，AI 按你口味揀菜、計埋稅同小費",
                     style = MaterialTheme.typography.bodyMedium,
@@ -136,9 +146,9 @@ fun MenuScannerSheet(
 private fun PhotoSourceButtons(isCameraAvailable: Boolean, onTakePhoto: () -> Unit, onPickPhoto: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (isCameraAvailable) {
-            Button(onClick = onTakePhoto, modifier = Modifier.fillMaxWidth()) { Text("📸 影低餐牌") }
+            Button(onClick = onTakePhoto, modifier = Modifier.fillMaxWidth()) { ButtonIconLabel(AppIcons.Camera, "影低餐牌") }
         }
-        OutlinedButton(onClick = onPickPhoto, modifier = Modifier.fillMaxWidth()) { Text("🖼️ 由相簿揀相") }
+        OutlinedButton(onClick = onPickPhoto, modifier = Modifier.fillMaxWidth()) { ButtonIconLabel(AppIcons.PhotoLibrary, "由相簿揀相") }
         Text(
             "提示：影平啲、光啲，價錢要清楚，AI 先讀得準。",
             style = MaterialTheme.typography.bodySmall,
@@ -196,7 +206,7 @@ private fun AnalyzeOptions(
             }
         }
         Button(onClick = { onEvent(MenuScannerUiEvent.AnalyzeClicked) }, enabled = state.canAnalyze, modifier = Modifier.fillMaxWidth()) {
-            Text("✨ 幫我睇 Menu 揀菜")
+            ButtonIconLabel(AppIcons.Sparkle, "幫我睇 Menu 揀菜")
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = onTakePhoto, modifier = Modifier.weight(1f)) { Text("重新影過") }
@@ -213,7 +223,14 @@ private fun AnalysisResult(analysis: MenuAnalysisUi, state: MenuScannerUiState, 
         return
     }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("🍽️ ${analysis.title}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        IconText(
+            icon = AppIcons.Menu,
+            text = analysis.title,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+            iconSize = 20.dp,
+            iconTint = MaterialTheme.colorScheme.primary,
+        )
 
         analysis.dishes.forEachIndexed { index, dish ->
             ElevatedCard(Modifier.fillMaxWidth()) {
@@ -250,7 +267,7 @@ private fun AnalysisResult(analysis: MenuAnalysisUi, state: MenuScannerUiState, 
         if (analysis.warnings.isNotEmpty()) {
             Surface(color = MaterialTheme.colorScheme.errorContainer, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("⚠️ 要小心", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onErrorContainer)
+                    IconText(AppIcons.Warning, "要小心", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onErrorContainer)
                     analysis.warnings.forEach {
                         Text("• $it", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onErrorContainer)
                     }
@@ -261,11 +278,11 @@ private fun AnalysisResult(analysis: MenuAnalysisUi, state: MenuScannerUiState, 
         analysis.bill?.let { BillCard(it) }
 
         if (analysis.orderingTip.isNotBlank()) {
-            Text("💡 ${analysis.orderingTip}", style = MaterialTheme.typography.bodyMedium)
+            IconText(AppIcons.Tip, analysis.orderingTip, style = MaterialTheme.typography.bodyMedium, iconTint = MaterialTheme.colorScheme.primary)
         }
 
         Button(onClick = { onEvent(MenuScannerUiEvent.CopyOrderClicked) }, modifier = Modifier.fillMaxWidth()) {
-            Text("📋 一鍵複製點菜清單")
+            ButtonIconLabel(AppIcons.Copy, "一鍵複製點菜清單")
         }
         state.copiedMessage?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary) }
         Text(
@@ -281,7 +298,7 @@ private fun AnalysisResult(analysis: MenuAnalysisUi, state: MenuScannerUiState, 
 private fun BillCard(bill: BillUi) {
     Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("🧾 估計埋單（加幣）", style = MaterialTheme.typography.titleSmall)
+            IconText(AppIcons.Bill, "估計埋單（加幣）", style = MaterialTheme.typography.titleSmall)
             BillLine("小計", bill.subtotal)
             BillLine("GST 5%", bill.gst)
             BillLine("小費 15% / 18%", "${bill.tip15} / ${bill.tip18}")
@@ -308,7 +325,7 @@ private fun BillLine(label: String, value: String, bold: Boolean = false) {
 private fun ErrorBox(message: String, onEvent: (MenuScannerUiEvent) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Surface(color = MaterialTheme.colorScheme.errorContainer, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
-            Text("😢 $message", modifier = Modifier.padding(14.dp), color = MaterialTheme.colorScheme.onErrorContainer)
+            IconText(AppIcons.Error, message, modifier = Modifier.padding(14.dp), color = MaterialTheme.colorScheme.onErrorContainer, iconSize = 20.dp)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilledTonalButton(onClick = { onEvent(MenuScannerUiEvent.AnalyzeClicked) }, modifier = Modifier.weight(1f)) { Text("再試一次") }

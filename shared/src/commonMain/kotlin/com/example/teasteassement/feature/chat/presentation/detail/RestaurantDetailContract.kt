@@ -55,7 +55,8 @@ data class BookingUi(
 @Immutable
 data class ReviewUi(
     val author: String,
-    val stars: String?,
+    /** 0–5 from Google; drawn as star icons. */
+    val starCount: Int?,
     val text: String,
     val relativeTime: String?,
 )

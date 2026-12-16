@@ -1,5 +1,9 @@
 package com.example.teasteassement.feature.chat.presentation.detail
 
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import com.example.teasteassement.core.designsystem.ButtonIconLabel
+import com.example.teasteassement.core.designsystem.IconText
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -96,7 +100,7 @@ fun RestaurantDetailRoute(
             is RestaurantDetailUiEffect.OpenUrl -> externalLauncher.openUrl(effect.url)
             is RestaurantDetailUiEffect.DialPhone -> externalLauncher.dialPhone(effect.phoneNumber)
         }
-        if (!opened) snackbarHostState.showSnackbar("搵唔到可以打開嘅 App 😢")
+        if (!opened) snackbarHostState.showSnackbar("搵唔到可以打開嘅 App")
     }
 
     RestaurantDetailScreen(
@@ -191,7 +195,7 @@ private fun DetailContent(
         item(key = "menu") {
             Section("點菜") {
                 FilledTonalButton(onClick = onScanMenu, modifier = Modifier.fillMaxWidth()) {
-                    Text("📷 影 Menu／幫手點菜")
+                    ButtonIconLabel(AppIcons.Camera, "影 Menu／幫手點菜")
                 }
             }
         }
@@ -202,7 +206,7 @@ private fun DetailContent(
             }
         }
         restaurant.reason?.let { reason ->
-            item(key = "reason") { Section(null) { InfoBox("💡 點解啱你", reason, highlight = true) } }
+            item(key = "reason") { Section(null) { InfoBox(AppIcons.Tip, "點解啱你", reason, highlight = true) } }
         }
         item(key = "reviews") { ReviewsSection(restaurant) }
         item(key = "photos") { PhotoSection(restaurant) }
@@ -260,7 +264,7 @@ private fun HeaderSection(restaurant: RestaurantDetailUi, onEvent: (RestaurantDe
             restaurant.googlePriceLabel?.let { "Google 價位 $it" },
         )
         if (price.isNotEmpty()) {
-            Text("💵 " + price.joinToString(" · "), style = MaterialTheme.typography.bodyMedium)
+            IconText(AppIcons.Budget, price.joinToString(" · "), style = MaterialTheme.typography.bodyMedium)
         }
         restaurant.address?.let {
             AddressRow(it, restaurant.isAddressVerified, onClick = { onEvent(RestaurantDetailUiEvent.OpenInMapsClicked) })
@@ -326,14 +330,14 @@ private fun BookingSection(
                     onClick = { onEvent(RestaurantDetailUiEvent.BookTableClicked) },
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Text("📅 ${booking.primaryLabel}")
+                    ButtonIconLabel(AppIcons.Event, booking.primaryLabel)
                 }
                 booking.phoneDisplay?.let { phone ->
                     OutlinedButton(
                         onClick = { onEvent(RestaurantDetailUiEvent.CallToBookClicked) },
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Text("📞 致電訂座（$phone）")
+                        ButtonIconLabel(AppIcons.Phone, "致電訂座（$phone）")
                     }
                 }
                 Text(
@@ -345,7 +349,7 @@ private fun BookingSection(
                 if (isVoiceBookingAvailable) {
                     HorizontalDivider(Modifier.padding(vertical = 4.dp))
                     FilledTonalButton(onClick = onAskAiToBook, modifier = Modifier.fillMaxWidth()) {
-                        Text("✨ 叫 AI 幫我打去訂位")
+                        ButtonIconLabel(AppIcons.AiAgent, "叫 AI 幫我打去訂位")
                     }
                     Text(
                         "AI 會打真電話去餐廳，表明自己係 AI 助手，用你嘅名幫你訂位。",
@@ -363,7 +367,7 @@ private fun ReviewsSection(restaurant: RestaurantDetailUi) {
     if (restaurant.reviewSummary == null && restaurant.reviews.isEmpty()) return
     Section("食客評價") {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            restaurant.reviewSummary?.let { InfoBox("💬 AI 整理：食客最鍾意", it, highlight = false) }
+            restaurant.reviewSummary?.let { InfoBox(AppIcons.Reviews, "AI 整理：食客最鍾意", it, highlight = false) }
             restaurant.reviews.forEach { ReviewCard(it) }
         }
     }
@@ -379,7 +383,7 @@ private fun ReviewCard(review: ReviewUi) {
                     Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            review.stars?.let { Text(it, color = MaterialTheme.colorScheme.tertiary, fontSize = 13.sp) }
+            review.starCount?.let { StarRow(it) }
             Text(review.text, style = MaterialTheme.typography.bodyMedium, maxLines = 6, overflow = TextOverflow.Ellipsis)
         }
     }
@@ -392,7 +396,7 @@ private fun PhotoSection(restaurant: RestaurantDetailUi) {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 CuisinePlaceholder(
                     cuisine = restaurant.cuisine,
-                    emojiSize = 48.sp,
+                    iconSize = 56.dp,
                     modifier = Modifier.fillMaxWidth().height(140.dp).clip(RoundedCornerShape(16.dp)),
                 )
                 Text(
@@ -429,14 +433,17 @@ private fun Footer(restaurant: RestaurantDetailUi) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        Text(
-            if (restaurant.isAddressVerified) {
-                "地址已經用地圖核實 ✓ 其他資料由 AI 推介，出發前記得再確認營業時間。"
+        IconText(
+            icon = if (restaurant.isAddressVerified) AppIcons.Verified else AppIcons.Warning,
+            text = if (restaurant.isAddressVerified) {
+                "地址已經用地圖核實。其他資料由 AI 推介，出發前記得再確認營業時間。"
             } else {
-                "⚠️ 地址未能核實，資料由 AI 推介，出發前請再確認。"
+                "地址未能核實，資料由 AI 推介，出發前請再確認。"
             },
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+            iconTint = if (restaurant.isAddressVerified) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+            iconSize = 14.dp,
         )
     }
 }
@@ -468,13 +475,13 @@ private fun RestaurantDetailPreview() {
                     longitude = null,
                     priceRange = "$18–$28 CAD",
                     googlePriceLabel = "$$",
-                    ratingLabel = "★ 4.4",
+                    ratingLabel = "4.4",
                     ratingSource = "AI 估計",
                     signatureDishes = listOf("豚骨拉麵", "炸雞", "溏心蛋"),
                     reviewSummary = "湯底濃郁、份量足，凍天食一流。",
                     reason = "你今日好攰，熱辣辣湯麵最暖胃，又唔會太貴。",
                     photoUrls = emptyList(),
-                    reviews = listOf(ReviewUi("Alex", "★★★★★", "Great broth!", "1 個月前")),
+                    reviews = listOf(ReviewUi("Alex", 5, "Great broth!", "1 個月前")),
                     mapsLocation = "123 Sample St, Coquitlam, BC",
                     hasGoogleData = false,
                     booking = BookingUi(
@@ -487,5 +494,20 @@ private fun RestaurantDetailPreview() {
             onEvent = {},
             snackbarHostState = remember { SnackbarHostState() },
         )
+    }
+}
+
+/** Google review rating as filled / outlined star icons. */
+@Composable
+private fun StarRow(count: Int) {
+    Row(Modifier.semantics(mergeDescendants = true) { contentDescription = "$count 粒星" }) {
+        repeat(5) { index ->
+            Icon(
+                imageVector = if (index < count) AppIcons.Star else AppIcons.StarOutline,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.tertiary,
+                modifier = Modifier.size(14.dp),
+            )
+        }
     }
 }

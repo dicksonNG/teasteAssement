@@ -1,5 +1,8 @@
 package com.example.teasteassement.feature.chat.presentation
 
+import androidx.compose.foundation.layout.size
+import com.example.teasteassement.feature.chat.presentation.components.GroupPickerSheet
+import com.example.teasteassement.feature.chat.presentation.components.GroupDiningBar
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -72,7 +75,7 @@ fun ChatRoute(
         when (effect) {
             is ChatUiEffect.OpenMap -> {
                 if (!mapNavigator.openRestaurant(effect.name, effect.location)) {
-                    snackbarHostState.showSnackbar("搵唔到可以開地圖嘅 App 😢")
+                    snackbarHostState.showSnackbar("搵唔到可以開地圖嘅 App")
                 }
             }
             ChatUiEffect.NavigateToProfile -> onOpenProfile()
@@ -80,7 +83,7 @@ fun ChatRoute(
             is ChatUiEffect.NavigateToRestaurant -> onOpenRestaurant(effect.messageId, effect.index)
             is ChatUiEffect.OpenUrl -> {
                 if (!externalLauncher.openUrl(effect.url)) {
-                    snackbarHostState.showSnackbar("搵唔到可以打開網頁嘅 App 😢")
+                    snackbarHostState.showSnackbar("搵唔到可以打開網頁嘅 App")
                 }
             }
             is ChatUiEffect.ShowSnackbar -> snackbarHostState.showSnackbar(effect.message)
@@ -111,7 +114,7 @@ fun ChatScreen(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             CenterAlignedTopAppBar(
-                title = { Text("食乜好？🍜") },
+                title = { Text("食乜好？") },
                 navigationIcon = {
                     IconButton(onClick = { onEvent(ChatUiEvent.OpenProfileClicked) }) {
                         Icon(AppIcons.Person, contentDescription = "口味設定")
@@ -154,6 +157,14 @@ fun ChatScreen(
                 }
             }
 
+            GroupDiningBar(
+                groupLabel = state.groupLabel,
+                isGroupMode = state.isGroupMode,
+                diningFriends = state.diningFriends,
+                onOpenPicker = { onEvent(ChatUiEvent.GroupModeClicked) },
+                onRemoveFriend = { onEvent(ChatUiEvent.GroupFriendToggled(it)) },
+                modifier = Modifier.padding(top = 4.dp),
+            )
             QuickPromptChips(
                 prompts = state.quickPrompts,
                 enabled = !state.isSending,
@@ -169,6 +180,16 @@ fun ChatScreen(
                 onSend = { onEvent(ChatUiEvent.SendClicked) },
             )
         }
+    }
+
+    if (state.showGroupPicker) {
+        GroupPickerSheet(
+            friends = state.groupFriends,
+            onToggle = { onEvent(ChatUiEvent.GroupFriendToggled(it)) },
+            onClearAll = { onEvent(ChatUiEvent.GroupModeCleared) },
+            onImportFriends = { onEvent(ChatUiEvent.ImportFriendsClicked) },
+            onDismiss = { onEvent(ChatUiEvent.GroupPickerDismissed) },
+        )
     }
 
     if (state.showClearConfirmation) {
@@ -228,10 +249,15 @@ private fun WelcomeContent(modifier: Modifier = Modifier) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text("🥢", style = MaterialTheme.typography.displayMedium)
+        Icon(
+            imageVector = AppIcons.Restaurant,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(56.dp),
+        )
         Text("你好呀！今日想食咩？", style = MaterialTheme.typography.titleLarge)
         Text(
-            text = "話我知你嘅心情、想去邊區同預算，我幫你喺大溫搵間啱心水嘅餐廳 😋\n記得去左上角設定埋你嘅口味喇！",
+            text = "話我知你嘅心情、想去邊區同預算，我幫你喺大溫搵間啱心水嘅餐廳。\n記得去左上角設定埋你嘅口味喇！",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
@@ -262,7 +288,7 @@ private fun ChatScreenPreview() {
                                 address = "123 Sample St, Coquitlam, BC",
                                 isAddressVerified = true,
                                 priceRange = "$20–$35 CAD",
-                                ratingLabel = "★ 4.5",
+                                ratingLabel = "4.5",
                                 signatureDishes = listOf("三文魚刺身", "炙燒壽司", "烏冬"),
                                 reviewSummary = "食客最讚魚生新鮮、份量足。",
                                 reason = "刺身新鮮，價錢合理，啱你嘅預算。",

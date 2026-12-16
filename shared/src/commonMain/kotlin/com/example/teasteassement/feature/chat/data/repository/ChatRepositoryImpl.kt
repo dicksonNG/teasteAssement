@@ -1,5 +1,7 @@
 package com.example.teasteassement.feature.chat.data.repository
 
+import com.example.teasteassement.feature.chat.data.remote.dto.ThinkingConfigDto
+import com.example.teasteassement.feature.profile.domain.group.GroupDiningContext
 import com.example.teasteassement.core.common.AppLog
 import com.example.teasteassement.core.common.suspendRunCatching
 import com.example.teasteassement.feature.chat.data.local.ChatMessageDao
@@ -60,7 +62,12 @@ class ChatRepositoryImpl(
             .map { entities -> entities.map { it.toDomain(json) } }
             .flowOn(ioDispatcher)
 
-    override suspend fun sendMessage(text: String, profile: TasteProfile, isRetry: Boolean): Result<ChatMessage> =
+    override suspend fun sendMessage(
+        text: String,
+        profile: TasteProfile,
+        isRetry: Boolean,
+        group: GroupDiningContext?,
+    ): Result<ChatMessage> =
         withContext(ioDispatcher) {
             if (!geminiApi.hasApiKey) return@withContext Result.failure(ChatError.MissingApiKey)
 
@@ -70,7 +77,7 @@ class ChatRepositoryImpl(
             suspendRunCatching {
                 val history = dao.getRecent(CONTEXT_WINDOW)
                 val userLocation = currentLocationOrNull()
-                val reply = fetchReply(text, history, profile, userLocation)
+                val reply = fetchReply(text, history, profile, userLocation, group)
                 // Verify every suggestion in parallel before persisting (never throws).
                 val restaurants = coroutineScope {
                     reply.restaurants
@@ -105,9 +112,16 @@ class ChatRepositoryImpl(
         suspendRunCatching { locationProvider?.getCurrentLocation() }.getOrNull()
     }
 
-    private fun buildRequest(history: List<ChatMessageEntity>, profile: TasteProfile, userLocation: GeoPoint?) =
+    private fun buildRequest(
+        history: List<ChatMessageEntity>,
+        profile: TasteProfile,
+        userLocation: GeoPoint?,
+        group: GroupDiningContext?,
+    ) =
         GenerateContentRequest(
-            systemInstruction = ContentDto(parts = listOf(PartDto(GeminiPromptFactory.systemInstruction(profile, userLocation)))),
+            systemInstruction = ContentDto(
+                parts = listOf(PartDto(GeminiPromptFactory.systemInstruction(profile, userLocation, group))),
+            ),
             contents = history.map { entity ->
                 ContentDto(
                     role = if (entity.author == MessageAuthor.USER.name) ROLE_USER else ROLE_MODEL,
@@ -118,6 +132,8 @@ class ChatRepositoryImpl(
                 responseMimeType = "application/json",
                 responseSchema = GeminiResponseSchema.assistantReply,
                 temperature = 0.7,
+                // Restaurant chat doesn't need step-by-step reasoning; skipping it saves time and quota.
+                thinkingConfig = ThinkingConfigDto(thinkingBudget = 0),
             ),
         )
 
@@ -126,13 +142,15 @@ class ChatRepositoryImpl(
         history: List<ChatMessageEntity>,
         profile: TasteProfile,
         userLocation: GeoPoint?,
+        group: GroupDiningContext?,
     ): AssistantReplyDto = try {
-        geminiApi.generateContent(buildRequest(history, profile, userLocation)).parseReply()
+        geminiApi.generateContent(buildRequest(history, profile, userLocation, group)).parseReply()
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
         // Only capacity/connectivity failures fall back; config errors (bad key/model) still surface.
-        val mock = mockReplies?.takeIf { e.toChatError() is ChatError.Network } ?: throw e
+        val mock = mockReplies?.takeIf { e.toChatError().let { it is ChatError.Network || it is ChatError.QuotaExceeded } }
+            ?: throw e
         AppLog.d("ChatRepository: Gemini unavailable (${e::class.simpleName}); serving DEBUG mock reply")
         mock.replyFor(userText)
     }
@@ -176,9 +194,12 @@ class ChatRepositoryImpl(
         is SerializationException -> ChatError.InvalidResponse(this)
         is ResponseException -> {
             val status = response.status.value
-            // 429 and 5xx mean the service is overloaded; other 4xx are config problems.
-            if (status == 429 || status >= 500) ChatError.Network(this, isServerBusy = true)
-            else ChatError.Service(status, this)
+            // 429 = quota used up; 5xx = overloaded; other 4xx are config problems (bad key/model).
+            when {
+                status == 429 -> ChatError.QuotaExceeded(this)
+                status >= 500 -> ChatError.Network(this, isServerBusy = true)
+                else -> ChatError.Service(status, this)
+            }
         }
         is HttpRequestTimeoutException -> ChatError.Network(this, isServerBusy = true)
         else -> ChatError.Network(this)

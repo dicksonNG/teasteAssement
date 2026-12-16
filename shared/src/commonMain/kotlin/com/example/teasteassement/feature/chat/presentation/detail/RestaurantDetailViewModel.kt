@@ -99,7 +99,7 @@ private fun RestaurantCardInfo.toDetailUi(): RestaurantDetailUi = RestaurantDeta
     reviews = reviews.map { review ->
         ReviewUi(
             author = review.authorName,
-            stars = review.rating?.coerceIn(0, 5)?.let { "★".repeat(it) + "☆".repeat(5 - it) },
+            starCount = review.rating?.coerceIn(0, 5),
             text = review.text,
             relativeTime = review.relativeTime,
         )

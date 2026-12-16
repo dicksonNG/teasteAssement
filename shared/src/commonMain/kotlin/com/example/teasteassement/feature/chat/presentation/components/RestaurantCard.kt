@@ -1,5 +1,8 @@
 package com.example.teasteassement.feature.chat.presentation.components
 
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.material3.AssistChipDefaults
+import com.example.teasteassement.core.designsystem.IconText
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.expandVertically
@@ -88,10 +91,12 @@ fun RestaurantCard(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     card.priceRange?.let {
-                        Text(
-                            text = "💵 $it",
+                        IconText(
+                            icon = AppIcons.Budget,
+                            text = it,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            iconSize = 14.dp,
                         )
                     }
                 }
@@ -120,7 +125,10 @@ fun RestaurantCard(
                 )
                 AssistChip(
                     onClick = onBook,
-                    label = { Text("📅 訂座") },
+                    label = { Text("訂座") },
+                    leadingIcon = {
+                        Icon(AppIcons.Event, contentDescription = null, modifier = Modifier.size(AssistChipDefaults.IconSize))
+                    },
                 )
                 IconButton(onClick = onToggle) {
                     Icon(
@@ -137,8 +145,8 @@ fun RestaurantCard(
                 exit = shrinkVertically() + fadeOut(),
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    card.reason?.let { InfoBox("💡 點解啱你", it, highlight = true) }
-                    card.reviewSummary?.let { InfoBox("💬 食客點講", it, highlight = false) }
+                    card.reason?.let { InfoBox(AppIcons.Tip, "點解啱你", it, highlight = true) }
+                    card.reviewSummary?.let { InfoBox(AppIcons.Reviews, "食客點講", it, highlight = false) }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(onClick = onOpenDetail, modifier = Modifier.weight(1f)) { Text("詳情") }
                         FilledTonalButton(onClick = onOpenMap, modifier = Modifier.weight(1f)) {
@@ -177,11 +185,11 @@ internal fun AddressRow(address: String, isVerified: Boolean, onClick: () -> Uni
             modifier = Modifier.weight(1f, fill = false),
         )
         Spacer(Modifier.width(6.dp))
-        Text(
-            text = if (isVerified) "✓ 已核實" else "未核實",
-            style = MaterialTheme.typography.labelSmall,
-            color = color,
-        )
+        if (isVerified) {
+            IconText(AppIcons.Verified, "已核實", style = MaterialTheme.typography.labelSmall, color = color, iconSize = 14.dp)
+        } else {
+            Text("未核實", style = MaterialTheme.typography.labelSmall, color = color)
+        }
     }
 }
 
@@ -198,9 +206,11 @@ internal fun DishChips(dishes: List<String>) {
                 contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                 shape = RoundedCornerShape(50),
             ) {
-                Text(
-                    text = "🍴 $dish",
+                IconText(
+                    icon = AppIcons.Dish,
+                    text = dish,
                     style = MaterialTheme.typography.labelMedium,
+                    iconSize = 14.dp,
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                 )
             }
@@ -216,16 +226,18 @@ internal fun RatingBadge(label: String) {
         shape = RoundedCornerShape(8.dp),
         modifier = Modifier.padding(start = 6.dp),
     ) {
-        Text(
+        IconText(
+            icon = AppIcons.Star,
             text = label,
             style = MaterialTheme.typography.labelMedium,
+            iconSize = 14.dp,
             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
         )
     }
 }
 
 @Composable
-internal fun InfoBox(title: String, body: String, highlight: Boolean) {
+internal fun InfoBox(icon: ImageVector, title: String, body: String, highlight: Boolean) {
     Surface(
         color = if (highlight) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceVariant,
         contentColor = if (highlight) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -233,7 +245,7 @@ internal fun InfoBox(title: String, body: String, highlight: Boolean) {
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(Modifier.padding(10.dp)) {
-            Text(title, style = MaterialTheme.typography.labelLarge)
+            IconText(icon, title, style = MaterialTheme.typography.labelLarge, iconSize = 16.dp)
             Text(body, style = MaterialTheme.typography.bodyMedium)
         }
     }

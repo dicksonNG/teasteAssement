@@ -1,5 +1,8 @@
 package com.example.teasteassement.feature.booking.presentation
 
+import com.example.teasteassement.core.designsystem.ButtonIconLabel
+import com.example.teasteassement.core.designsystem.IconText
+import com.example.teasteassement.core.designsystem.AppIcons
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -100,7 +103,14 @@ fun VoiceBookingBottomSheet(
 @Composable
 private fun SheetHeader(state: VoiceBookingUiState) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text("✨ AI 代打訂位", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+        IconText(
+            icon = AppIcons.AiAgent,
+            text = "AI 代打訂位",
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.SemiBold,
+            iconSize = 24.dp,
+            iconTint = MaterialTheme.colorScheme.primary,
+        )
         Text(state.restaurantName, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
@@ -203,7 +213,7 @@ private fun BookingForm(state: VoiceBookingUiState, onEvent: (VoiceBookingUiEven
             enabled = state.canStart,
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Text("✨ 叫 AI 幫我打去訂位")
+            ButtonIconLabel(AppIcons.AiAgent, "叫 AI 幫我打去訂位")
         }
         Text(
             "AI 會表明自己係 AI 助手，只會訂你揀嘅時間，唔會答應任何按金或者付款。",
@@ -222,7 +232,7 @@ private fun CallProgress(status: String, lines: List<String>) {
             Text(status, style = MaterialTheme.typography.titleSmall)
         }
         if (lines.isEmpty()) {
-            Text("☎️ 等緊餐廳聽電話…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            IconText(AppIcons.PhoneInTalk, "等緊餐廳聽電話…", color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
             Transcript(lines)
         }
@@ -244,11 +254,15 @@ private fun Transcript(lines: List<String>) {
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.widthIn(max = 300.dp),
                 ) {
-                    Text(
-                        text = (if (isAi) "🤖 " else "🧑‍🍳 ") + line.substringAfter(":").trim(),
-                        style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                    )
+                    Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                        IconText(
+                            icon = if (isAi) AppIcons.AiAgent else AppIcons.Restaurant,
+                            text = if (isAi) "AI" else "餐廳",
+                            style = MaterialTheme.typography.labelSmall,
+                            iconSize = 12.dp,
+                        )
+                        Text(line.substringAfter(":").trim(), style = MaterialTheme.typography.bodyMedium)
+                    }
                 }
             }
         }
@@ -269,10 +283,12 @@ private fun CallResult(
             modifier = Modifier.fillMaxWidth(),
         ) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(
-                    if (result.isConfirmed) "✅ 訂位成功！" else "⚠️ 未能確認訂位",
+                IconText(
+                    icon = if (result.isConfirmed) AppIcons.Verified else AppIcons.Warning,
+                    text = if (result.isConfirmed) "訂位成功！" else "未能確認訂位",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
+                    iconSize = 22.dp,
                 )
                 Text(result.summary, style = MaterialTheme.typography.bodyMedium)
             }
@@ -283,7 +299,7 @@ private fun CallResult(
                 enabled = !state.isAddingToCalendar,
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Text("📅 加入手機日曆")
+                ButtonIconLabel(AppIcons.Event, "加入手機日曆")
             }
             state.calendarMessage?.let {
                 Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
@@ -314,7 +330,7 @@ private fun CallFailed(reason: String, onEvent: (VoiceBookingUiEvent) -> Unit) {
             shape = RoundedCornerShape(16.dp),
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Text("😢 $reason", modifier = Modifier.padding(16.dp))
+            IconText(AppIcons.Error, reason, modifier = Modifier.padding(16.dp), iconSize = 20.dp)
         }
         Button(onClick = { onEvent(VoiceBookingUiEvent.StartOver) }, modifier = Modifier.fillMaxWidth()) { Text("再試一次") }
     }

@@ -19,6 +19,7 @@ internal object TasteProfileKeys {
     val BUDGET_LEVEL = stringPreferencesKey("budget_level")
     val PREFERRED_CUISINES = stringPreferencesKey("preferred_cuisines_json")
     val DYNAMIC_TAGS = stringPreferencesKey("dynamic_tags_json")
+    val NICKNAME = stringPreferencesKey("nickname")
 }
 
 private val stringListSerializer = ListSerializer(String.serializer())
@@ -26,6 +27,7 @@ private val stringListSerializer = ListSerializer(String.serializer())
 internal fun Preferences.toDomain(json: Json): TasteProfile {
     val default = TasteProfile.Default
     return TasteProfile(
+        nickname = this[TasteProfileKeys.NICKNAME] ?: default.nickname,
         dietaryRestrictions = this[TasteProfileKeys.DIETARY_RESTRICTIONS]
             ?.mapNotNull { enumValueOrNull<DietaryRestriction>(it) }
             ?.toSet()
@@ -47,6 +49,7 @@ internal fun Preferences.toDomain(json: Json): TasteProfile {
 
 internal fun MutablePreferences.writeFrom(profile: TasteProfile, json: Json) {
     this[TasteProfileKeys.DIETARY_RESTRICTIONS] = profile.dietaryRestrictions.mapTo(mutableSetOf()) { it.name }
+    this[TasteProfileKeys.NICKNAME] = profile.nickname
     this[TasteProfileKeys.SPICY_LEVEL] = profile.spicyLevel.name
     this[TasteProfileKeys.BUDGET_LEVEL] = profile.budgetLevel.name
     this[TasteProfileKeys.PREFERRED_CUISINES] = json.encodeToString(stringListSerializer, profile.preferredCuisines)

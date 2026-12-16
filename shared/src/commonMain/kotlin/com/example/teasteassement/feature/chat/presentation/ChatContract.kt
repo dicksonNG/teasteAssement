@@ -10,6 +10,9 @@ data class ChatUiState(
     val sendStatus: SendStatus = SendStatus.Idle,
     val expandedCardKeys: Set<String> = emptySet(),
     val showClearConfirmation: Boolean = false,
+    /** Saved friends for 飯局模式, with who is joining this meal. */
+    val groupFriends: List<GroupFriendUi> = emptyList(),
+    val showGroupPicker: Boolean = false,
     val quickPrompts: List<String> = DefaultQuickPrompts,
 ) {
     val isSending: Boolean get() = sendStatus is SendStatus.Sending
@@ -17,6 +20,11 @@ data class ChatUiState(
     val canRetry: Boolean get() = (sendStatus as? SendStatus.Error)?.retryText != null
     val canSend: Boolean get() = inputText.isNotBlank() && !isSending
     val canClear: Boolean get() = messages.isNotEmpty() && !isSending
+    val diningFriends: List<GroupFriendUi> get() = groupFriends.filter { it.isSelected }
+    val isGroupMode: Boolean get() = diningFriends.isNotEmpty()
+
+    /** e.g. "我 + 2位朋友". */
+    val groupLabel: String get() = if (isGroupMode) "我 + ${diningFriends.size}位朋友" else "飯局模式"
 
     companion object {
         val DefaultQuickPrompts = listOf(
@@ -27,6 +35,9 @@ data class ChatUiState(
         )
     }
 }
+
+@Immutable
+data class GroupFriendUi(val id: Long, val nickname: String, val isSelected: Boolean)
 
 @Immutable
 sealed interface SendStatus {
@@ -87,6 +98,13 @@ sealed interface ChatUiEvent {
     data object ClearChatDismissed : ChatUiEvent
     data object OpenProfileClicked : ChatUiEvent
     data object OpenBookingHistoryClicked : ChatUiEvent
+
+    // 👥 飯局模式
+    data object GroupModeClicked : ChatUiEvent
+    data object GroupPickerDismissed : ChatUiEvent
+    data class GroupFriendToggled(val friendId: Long) : ChatUiEvent
+    data object GroupModeCleared : ChatUiEvent
+    data object ImportFriendsClicked : ChatUiEvent
 }
 
 sealed interface ChatUiEffect {

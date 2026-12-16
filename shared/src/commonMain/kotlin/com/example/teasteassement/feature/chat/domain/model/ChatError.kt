@@ -32,8 +32,13 @@ sealed class ChatError(
             get() = if (isServerBusy) {
                 "AI 伺服器暫時太繁忙，請過幾秒再試下！"
             } else {
-                "網絡連線好似有啲問題，檢查下再試多次啦 🙏"
+                "網絡連線好似有啲問題，檢查下再試多次啦"
             }
+    }
+
+    /** 429: the API key's request quota is used up (very low on free-tier keys). */
+    class QuotaExceeded(cause: Throwable) : ChatError("Gemini quota exceeded", cause) {
+        override val userMessage = "今日 AI 免費額度暫時用晒，請等一兩分鐘再試。如果成日咁，可以喺 Google AI Studio 開通付費。"
     }
 
     /** Non-retryable rejection from the AI service (e.g. 400/401/403/404: bad key or model). */
@@ -47,6 +52,6 @@ sealed class ChatError(
     }
 
     class InvalidResponse(cause: Throwable? = null) : ChatError("AI response could not be parsed", cause) {
-        override val userMessage = "AI 回覆有啲古怪，麻煩再問多次 🙇"
+        override val userMessage = "AI 回覆有啲古怪，麻煩再問多次"
     }
 }

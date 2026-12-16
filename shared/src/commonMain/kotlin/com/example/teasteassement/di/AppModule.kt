@@ -1,5 +1,6 @@
 package com.example.teasteassement.di
 
+import com.example.teasteassement.core.deeplink.DeepLinkHandler
 import com.example.teasteassement.core.config.AppConfig
 import com.example.teasteassement.core.database.AppDatabase
 import com.example.teasteassement.core.database.buildAppDatabase
@@ -26,6 +27,7 @@ val coreModule = module {
     single<CoroutineDispatcher>(named(AppDispatcher.DEFAULT)) { Dispatchers.Default }
     single<Json> { AppJson }
     single<Clock> { Clock.System }
+    single { DeepLinkHandler() }
     single {
         createHttpClient(engine = get<HttpClientEngine>(), json = get(), enableLogging = get<AppConfig>().debugLogging)
     }

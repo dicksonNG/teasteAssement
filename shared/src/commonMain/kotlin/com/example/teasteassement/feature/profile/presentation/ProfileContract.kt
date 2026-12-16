@@ -17,8 +17,16 @@ data class ProfileUiState(
     val tagSuggestions: List<String> = DefaultTagSuggestions,
     val tagInput: String = "",
     val saveStatus: SaveStatus = SaveStatus.Idle,
+    /** How friends see me on my shared taste card. */
+    val nickname: String = "",
+    val friends: List<FriendUi> = emptyList(),
+    /** Non-null while the 「匯入朋友口味」 dialog is open. */
+    val importDialog: ImportDialogState? = null,
+    /** Non-null while asking to confirm removing this friend. */
+    val friendPendingDelete: FriendUi? = null,
 ) {
     val canAddTag: Boolean get() = tagInput.isNotBlank()
+    val canShare: Boolean get() = nickname.isNotBlank()
 
     companion object {
         val DefaultCuisineOptions = listOf(
@@ -29,6 +37,33 @@ data class ProfileUiState(
             "唔鍾意排隊", "鍾意坐得舒服", "唔食香菜", "鍾意打邊爐", "要有泊車位", "啱一個人食",
         )
     }
+}
+
+/** A saved friend in the 「飯友口味名單」 list. */
+@Immutable
+data class FriendUi(val id: Long, val nickname: String, val summaryLines: List<TasteLine>)
+
+enum class TasteLineKind { SPICE, BUDGET, FAVORITE, DIETARY, DISLIKE }
+
+/** One line of a taste card, e.g. (SPICE, "食辣：唔辣"); the icon comes from [kind]. */
+@Immutable
+data class TasteLine(val kind: TasteLineKind, val text: String)
+
+/** What a decoded taste card looks like before the user saves it. */
+@Immutable
+data class TasteCardPreviewUi(val nickname: String, val lines: List<TasteLine>)
+
+@Immutable
+data class ImportDialogState(
+    val input: String = "",
+    val preview: TasteCardPreviewUi? = null,
+    /** The pasted text contains no valid taste card (only shown once something was entered). */
+    val isInvalid: Boolean = false,
+    /** A friend with the same nickname exists and will be updated. */
+    val updatesExisting: Boolean = false,
+    val isSaving: Boolean = false,
+) {
+    val canSave: Boolean get() = preview != null && !isSaving
 }
 
 @Immutable
@@ -49,9 +84,23 @@ sealed interface ProfileUiEvent {
     data class SuggestedTagClicked(val tag: String) : ProfileUiEvent
     data class TagRemoved(val tag: String) : ProfileUiEvent
     data object BackClicked : ProfileUiEvent
+
+    // Sharing & group dining
+    data class NicknameChanged(val text: String) : ProfileUiEvent
+    data object ShareCardClicked : ProfileUiEvent
+    data object ImportClicked : ProfileUiEvent
+    data class ImportInputChanged(val text: String) : ProfileUiEvent
+    /** [text] is the clipboard's content, read by the UI; `null` when the clipboard is empty. */
+    data class ImportPasted(val text: String?) : ProfileUiEvent
+    data object ImportConfirmed : ProfileUiEvent
+    data object ImportDismissed : ProfileUiEvent
+    data class DeleteFriendClicked(val friend: FriendUi) : ProfileUiEvent
+    data object DeleteFriendConfirmed : ProfileUiEvent
+    data object DeleteFriendDismissed : ProfileUiEvent
 }
 
 sealed interface ProfileUiEffect {
     data object NavigateBack : ProfileUiEffect
     data class ShowSnackbar(val message: String) : ProfileUiEffect
+    data class ShareText(val title: String, val text: String) : ProfileUiEffect
 }

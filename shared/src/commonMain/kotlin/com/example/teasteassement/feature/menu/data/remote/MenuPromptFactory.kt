@@ -23,6 +23,7 @@ internal object MenuPromptFactory {
         appendLine("5. 價錢一律當加幣（CAD）；唔使自己計總數，系統會計稅同小費。")
         appendLine("6. orderingTipCantonese：一句實用貼士，例如份量、要唔要問走辣、邊樣適合分享。")
         appendLine("7. 如果張相唔係餐牌，isMenu 設為 false，其他欄位留空。")
+        appendLine("8. 所有欄位都係純文字，唔好用 emoji 或者表情符號。")
         appendLine()
         appendLine("【用戶口味檔案】")
         append(GeminiPromptFactory.tasteProfileSummary(profile))

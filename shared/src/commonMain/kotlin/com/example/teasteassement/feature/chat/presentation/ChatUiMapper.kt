@@ -46,7 +46,7 @@ internal fun RestaurantCardInfo.openStatusUi(nowMillis: Long): OpenStatusUi? {
 
 /** Prefers the real Google rating; falls back to the AI estimate. */
 internal fun RestaurantCardInfo.ratingLabel(): String? =
-    (googleRating ?: rating)?.let { "★ ${(it * 10).roundToInt() / 10.0}" }
+    (googleRating ?: rating)?.let { "${(it * 10).roundToInt() / 10.0}" }
 
 /** Maps failures to warm Cantonese copy for the error banner. */
 internal fun Throwable.toUserMessage(): String =

@@ -78,7 +78,8 @@ class GeminiMenuAnalysisRepository(
         is SerializationException -> MenuAnalysisError.Unreadable(this)
         is HttpRequestTimeoutException -> MenuAnalysisError.ServerBusy(this)
         is ResponseException -> when (val status = response.status.value) {
-            429, in 500..599 -> MenuAnalysisError.ServerBusy(this)
+            429 -> MenuAnalysisError.QuotaExceeded(this)
+            in 500..599 -> MenuAnalysisError.ServerBusy(this)
             400 -> MenuAnalysisError.Unreadable(this)
             else -> MenuAnalysisError.Network(this).also { AppLog.d("MenuAnalysis: HTTP $status") }
         }

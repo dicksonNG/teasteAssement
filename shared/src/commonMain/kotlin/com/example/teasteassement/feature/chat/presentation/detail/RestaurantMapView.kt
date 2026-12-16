@@ -1,5 +1,9 @@
 package com.example.teasteassement.feature.chat.presentation.detail
 
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
+import com.example.teasteassement.core.designsystem.IconText
+import com.example.teasteassement.core.designsystem.AppIcons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -42,10 +46,11 @@ fun MapUnavailablePlaceholder(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
     ) {
-        Text("🗺️", fontSize = 40.sp)
+        Icon(AppIcons.Map, contentDescription = null, tint = colors.onSecondaryContainer, modifier = Modifier.size(40.dp))
         if (latitude != null && longitude != null) {
-            Text(
-                "📍 ${latitude.format5()}, ${longitude.format5()}",
+            IconText(
+                icon = AppIcons.Place,
+                text = "${latitude.format5()}, ${longitude.format5()}",
                 style = MaterialTheme.typography.labelLarge,
                 color = colors.onSecondaryContainer,
             )

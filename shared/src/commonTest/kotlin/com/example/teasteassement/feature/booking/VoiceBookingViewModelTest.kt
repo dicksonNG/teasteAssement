@@ -123,7 +123,7 @@ class VoiceBookingViewModelTest {
         assertEquals("Demo Sushi", event.restaurantName)
         assertEquals("2929 Barnet Hwy", event.address)
         assertEquals("今晚 7:00", event.dateTimeText)
-        assertEquals("📅 已經開咗日曆，記得確認儲存！", vm.uiState.value.calendarMessage)
+        assertEquals("已經開咗日曆，記得確認儲存！", vm.uiState.value.calendarMessage)
     }
 
     @Test

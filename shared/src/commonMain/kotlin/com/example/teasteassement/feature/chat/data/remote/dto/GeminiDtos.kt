@@ -38,7 +38,13 @@ data class GenerationConfigDto(
     val responseMimeType: String,
     val responseSchema: JsonObject,
     val temperature: Double? = null,
+    /** Omitted when null (model default). */
+    val thinkingConfig: ThinkingConfigDto? = null,
 )
+
+/** `thinkingBudget = 0` turns the model's hidden "thinking" off for faster replies. */
+@Serializable
+data class ThinkingConfigDto(val thinkingBudget: Int)
 
 // ---- Response ----
 

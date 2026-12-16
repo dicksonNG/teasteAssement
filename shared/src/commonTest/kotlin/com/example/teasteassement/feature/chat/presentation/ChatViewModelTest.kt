@@ -1,5 +1,10 @@
 package com.example.teasteassement.feature.chat.presentation
 
+import com.example.teasteassement.feature.profile.domain.usecase.ObserveFriendProfilesUseCase
+import com.example.teasteassement.feature.profile.domain.model.SpicyLevel
+import com.example.teasteassement.feature.profile.domain.model.ShareableTasteProfile
+import com.example.teasteassement.feature.profile.domain.model.FriendProfile
+import com.example.teasteassement.fakes.FakeFriendProfileRepository
 import com.example.teasteassement.fakes.FakeChatRepository
 import com.example.teasteassement.fakes.FakeTasteProfileRepository
 import com.example.teasteassement.feature.chat.domain.model.ChatError
@@ -50,6 +55,7 @@ class ChatViewModelTest {
 
     private val chatRepository = FakeChatRepository()
     private val profileRepository = FakeTasteProfileRepository()
+    private val friendRepository = FakeFriendProfileRepository()
 
     @BeforeTest
     fun setUp() {
@@ -65,6 +71,7 @@ class ChatViewModelTest {
         getChatHistory = GetChatHistoryUseCase(chatRepository),
         sendMessage = SendMessageUseCase(chatRepository, profileRepository),
         clearChatHistory = ClearChatHistoryUseCase(chatRepository),
+        observeFriends = ObserveFriendProfilesUseCase(friendRepository),
     )
 
     /** Creates the ViewModel and keeps its uiState "hot" like a visible screen would. */
@@ -157,6 +164,46 @@ class ChatViewModelTest {
         assertEquals(listOf(false, true), chatRepository.retryFlags)
         assertNull(viewModel.uiState.value.errorMessage)
         assertEquals("打緊下一句", viewModel.uiState.value.inputText, "retry must not wipe new typing")
+    }
+
+    /** 👥 飯局模式: picking a friend sends the merged group to the repository; clearing goes back to solo. */
+    @Test
+    fun groupModeSendsTheMergedTableAndCanBeCleared() = runTest {
+        friendRepository.friends.value = listOf(
+            FriendProfile(7, "Karen", ShareableTasteProfile("Karen", maxSpiceLevel = SpicyLevel.NONE), 0),
+            FriendProfile(8, "阿明", ShareableTasteProfile("阿明"), 0),
+        )
+        val viewModel = createObservedViewModel()
+
+        viewModel.onEvent(ChatUiEvent.GroupFriendToggled(7))
+        assertEquals("我 + 1位朋友", viewModel.uiState.value.groupLabel)
+        viewModel.onEvent(ChatUiEvent.QuickPromptClicked("今晚食咩好？"))
+        advanceUntilIdle()
+
+        val group = chatRepository.groups.last()!!
+        assertEquals(listOf("我", "Karen"), group.dinerNicknames)
+        assertEquals(SpicyLevel.NONE, group.maxSpiceLevel)
+
+        viewModel.onEvent(ChatUiEvent.GroupModeCleared)
+        viewModel.onEvent(ChatUiEvent.QuickPromptClicked("咁我自己食呢？"))
+        advanceUntilIdle()
+
+        assertNull(chatRepository.groups.last())
+        assertFalse(viewModel.uiState.value.isGroupMode)
+    }
+
+    @Test
+    fun aDeletedFriendDropsOutOfTheGroup() = runTest {
+        friendRepository.friends.value = listOf(FriendProfile(7, "Karen", ShareableTasteProfile("Karen"), 0))
+        val viewModel = createObservedViewModel()
+        viewModel.onEvent(ChatUiEvent.GroupFriendToggled(7))
+
+        friendRepository.deleteFriend(7)
+        viewModel.onEvent(ChatUiEvent.QuickPromptClicked("hi"))
+        advanceUntilIdle()
+
+        assertNull(chatRepository.groups.last(), "a deleted friend must not be sent to the AI")
+        assertTrue(viewModel.uiState.value.diningFriends.isEmpty())
     }
 
     @Test

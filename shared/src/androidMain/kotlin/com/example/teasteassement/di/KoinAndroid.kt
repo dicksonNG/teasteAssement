@@ -1,5 +1,8 @@
 package com.example.teasteassement.di
 
+import org.koin.mp.KoinPlatform
+import com.example.teasteassement.core.deeplink.DeepLinkHandler
+import android.content.Intent
 import android.content.Context
 import com.example.teasteassement.core.config.AppConfig
 import org.koin.android.ext.koin.androidContext
@@ -12,4 +15,10 @@ fun initKoinAndroid(context: Context, isDebug: Boolean) {
         androidLogger(Level.ERROR)
         androidContext(context.applicationContext)
     }
+}
+
+/** Call from `MainActivity.onCreate` / `onNewIntent`: routes `vancitydine://` links into the app. */
+fun handleDeepLinkIntent(intent: Intent?): Boolean {
+    val url = intent?.takeIf { it.action == Intent.ACTION_VIEW }?.dataString ?: return false
+    return KoinPlatform.getKoin().get<DeepLinkHandler>().handle(url)
 }

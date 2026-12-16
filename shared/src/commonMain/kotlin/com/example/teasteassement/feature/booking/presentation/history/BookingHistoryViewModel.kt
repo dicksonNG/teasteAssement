@@ -66,7 +66,7 @@ class BookingHistoryViewModel(
                 val record = records.firstOrNull { it.id == event.id } ?: return
                 viewModelScope.launch {
                     val message = addBookingToCalendar(record).fold(
-                        onSuccess = { "📅 已經開咗日曆，記得確認儲存！" },
+                        onSuccess = { "已經開咗日曆，記得確認儲存！" },
                         onFailure = { (it as? CalendarError)?.userMessage ?: "加入日曆失敗，請再試一次。" },
                     )
                     _effects.send(BookingHistoryUiEffect.ShowMessage(message))

@@ -28,7 +28,7 @@ actual class CalendarLauncher(private val context: Context) : BookingCalendar {
             context.startActivity(intent)
             Result.success(Unit)
         } catch (e: ActivityNotFoundException) {
-            Result.failure(CalendarError("呢部手機搵唔到日曆 App 😢", e))
+            Result.failure(CalendarError("呢部手機搵唔到日曆 App", e))
         }
     }
 }

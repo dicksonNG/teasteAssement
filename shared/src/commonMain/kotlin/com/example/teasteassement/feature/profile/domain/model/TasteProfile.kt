@@ -4,6 +4,8 @@ package com.example.teasteassement.feature.profile.domain.model
  * The single user's dining preferences. Pure domain model — no framework types.
  */
 data class TasteProfile(
+    /** How friends see you on a shared taste card, e.g. "阿明". Blank = not set yet. */
+    val nickname: String = "",
     val dietaryRestrictions: Set<DietaryRestriction> = emptySet(),
     val spicyLevel: SpicyLevel = SpicyLevel.MILD,
     val budgetLevel: BudgetLevel = BudgetLevel.MODERATE,

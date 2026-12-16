@@ -1,5 +1,6 @@
 package com.example.teasteassement.di
 
+import com.example.teasteassement.core.platform.ShareLauncher
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.room.Room
@@ -28,6 +29,7 @@ actual val platformModule = module {
     single<HttpClientEngine> { Darwin.create() }
     single { MapNavigator() }
     single { ExternalLauncher() }
+    single { ShareLauncher() }
     single<BookingCalendar> { CalendarLauncher() }
     single<LocationProvider> { IosLocationProvider() }
     single<AddressVerifier> { PlatformAddressVerifier() }

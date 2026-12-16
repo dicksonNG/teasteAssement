@@ -1,5 +1,7 @@
 package com.example.teasteassement.feature.chat.presentation
 
+import com.example.teasteassement.feature.profile.domain.usecase.ObserveFriendProfilesUseCase
+import com.example.teasteassement.feature.profile.domain.model.FriendProfile
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.teasteassement.feature.chat.domain.model.ChatError
@@ -23,6 +25,7 @@ class ChatViewModel(
     getChatHistory: GetChatHistoryUseCase,
     private val sendMessage: SendMessageUseCase,
     private val clearChatHistory: ClearChatHistoryUseCase,
+    observeFriends: ObserveFriendProfilesUseCase,
 ) : ViewModel() {
 
     /** Screen-local state that isn't persisted. */
@@ -31,6 +34,9 @@ class ChatViewModel(
         val sendStatus: SendStatus = SendStatus.Idle,
         val expandedCardKeys: Set<String> = emptySet(),
         val showClearConfirmation: Boolean = false,
+        /** Friends joining this meal (飯局模式). Not persisted: each meal starts as just me. */
+        val selectedFriendIds: Set<Long> = emptySet(),
+        val showGroupPicker: Boolean = false,
     )
 
     private val localState = MutableStateFlow(LocalState())
@@ -38,15 +44,20 @@ class ChatViewModel(
     private val _effects = Channel<ChatUiEffect>(Channel.BUFFERED)
     val effects: Flow<ChatUiEffect> = _effects.receiveAsFlow()
 
+    private val friends: StateFlow<List<FriendProfile>> = observeFriends()
+        .catch { emit(emptyList()) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
     val uiState: StateFlow<ChatUiState> = combine(
         getChatHistory()
             .map { messages -> messages.map { it.toUi() } }
             .catch {
                 emit(emptyList())
-                _effects.send(ChatUiEffect.ShowSnackbar("讀取對話紀錄失敗 😢"))
+                _effects.send(ChatUiEffect.ShowSnackbar("讀取對話紀錄失敗"))
             },
         localState,
-    ) { messages, local ->
+        friends,
+    ) { messages, local, friends ->
         ChatUiState(
             messages = messages,
             isLoadingHistory = false,
@@ -54,6 +65,8 @@ class ChatViewModel(
             sendStatus = local.sendStatus,
             expandedCardKeys = local.expandedCardKeys,
             showClearConfirmation = local.showClearConfirmation,
+            groupFriends = friends.map { GroupFriendUi(it.id, it.nickname, isSelected = it.id in local.selectedFriendIds) },
+            showGroupPicker = local.showGroupPicker,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -84,6 +97,17 @@ class ChatViewModel(
             ChatUiEvent.ClearChatConfirmed -> clearChat()
             ChatUiEvent.OpenProfileClicked -> emit(ChatUiEffect.NavigateToProfile)
             ChatUiEvent.OpenBookingHistoryClicked -> emit(ChatUiEffect.NavigateToBookingHistory)
+            ChatUiEvent.GroupModeClicked -> localState.update { it.copy(showGroupPicker = true) }
+            ChatUiEvent.GroupPickerDismissed -> localState.update { it.copy(showGroupPicker = false) }
+            is ChatUiEvent.GroupFriendToggled -> localState.update {
+                val ids = it.selectedFriendIds
+                it.copy(selectedFriendIds = if (event.friendId in ids) ids - event.friendId else ids + event.friendId)
+            }
+            ChatUiEvent.GroupModeCleared -> localState.update { it.copy(selectedFriendIds = emptySet()) }
+            ChatUiEvent.ImportFriendsClicked -> {
+                localState.update { it.copy(showGroupPicker = false) }
+                emit(ChatUiEffect.NavigateToProfile)
+            }
         }
     }
 
@@ -104,7 +128,9 @@ class ChatViewModel(
 
     private fun request(trimmed: String, isRetry: Boolean) {
         viewModelScope.launch {
-            sendMessage(trimmed, isRetry)
+            // Deleted friends simply drop out of the selection.
+            val diningFriends = friends.value.filter { it.id in localState.value.selectedFriendIds }
+            sendMessage(trimmed, isRetry, diningFriends)
                 .onSuccess { localState.update { it.copy(sendStatus = SendStatus.Idle) } }
                 .onFailure { error ->
                     localState.update { state ->
@@ -130,7 +156,7 @@ class ChatViewModel(
         }
         viewModelScope.launch {
             clearChatHistory()
-            _effects.send(ChatUiEffect.ShowSnackbar("已經清除晒對話紀錄 🧹"))
+            _effects.send(ChatUiEffect.ShowSnackbar("已經清除晒對話紀錄"))
         }
     }
 

@@ -65,7 +65,11 @@ fun ChatInputBar(
         ) {
             onScanMenu?.let {
                 androidx.compose.material3.IconButton(onClick = it) {
-                    Text("📷", style = MaterialTheme.typography.titleLarge)
+                    androidx.compose.material3.Icon(
+                        AppIcons.Camera,
+                        contentDescription = "影 Menu 幫手點菜",
+                        tint = MaterialTheme.colorScheme.primary,
+                    )
                 }
             }
             OutlinedTextField(

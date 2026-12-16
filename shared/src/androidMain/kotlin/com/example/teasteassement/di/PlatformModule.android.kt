@@ -1,5 +1,6 @@
 package com.example.teasteassement.di
 
+import com.example.teasteassement.core.platform.ShareLauncher
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
@@ -27,6 +28,7 @@ actual val platformModule = module {
     single<HttpClientEngine> { OkHttp.create() }
     single { MapNavigator(get<Context>().applicationContext) }
     single { ExternalLauncher(get<Context>().applicationContext) }
+    single { ShareLauncher(get<Context>().applicationContext) }
     single<BookingCalendar> { CalendarLauncher(get<Context>().applicationContext) }
     single<LocationProvider> { AndroidLocationProvider(get<Context>().applicationContext) }
     single<AddressVerifier> { PlatformAddressVerifier(get<Context>(), get(named(AppDispatcher.IO))) }

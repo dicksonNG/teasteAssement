@@ -35,6 +35,7 @@ All business logic, data storage, networking, and UI reside in `composeApp/src/c
     - Modularity: Keep Composables small, reusable, and stateless.
     - Explicit State Handling: Model `Idle`, `Loading` (inline typing indicator), `Success`, and `Error` explicitly.
     - Language & Tone: AI system prompts and user-facing copy must use natural, warm Hong Kong Cantonese (廣東話).
+    - Iconography: Do NOT use emojis in UI labels, buttons, badges, or headers; always use Material Icons (`Icons.Rounded` or `Icons.Outlined`) with proper spacing and theme tinting. Pick icons from `core/designsystem/AppIcons` (add new ones there) and pair them with text via `IconText` / `ButtonIconLabel`. AI prompts must also tell Gemini not to output emojis.
 
 # Build & Verification Commands
 - Compile Android debug APK to verify commonMain & androidMain: `./gradlew :composeApp:assembleDebug`
