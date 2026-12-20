@@ -45,11 +45,18 @@ object DiningQueryGuard {
 
     private val CodePatterns = listOf(
         Regex("```"),
-        Regex("""\b(fun|def|function|void)\s+\w+\s*\("""),
-        Regex("""\bclass\s+[A-Z]\w*\s*[({:<]"""),
+        // A declaration needs code punctuation after the parameter list, so English like
+        // "any fun place (cheap) to eat" is not mistaken for `fun place(...)`.
+        Regex("""\b(fun|def|function|void)\s+\w+\s*\([^)]*\)\s*[{:=]"""),
+        // `class Foo(val a: Int)`, `class Foo {`, `class Foo<T>`, `class Foo : Bar` — but not
+        // "cooking class Richmond (weekend)".
+        Regex("""\bclass\s+[A-Z]\w*\s*(\([^)]*:|\{|<|:)"""),
         Regex("""\bimport\s+[a-z]+(\.[a-zA-Z_*]+)+"""),
         Regex("""\b(from\s+\w+\s+import|#include\s*<|public\s+static|console\.log|System\.out)"""),
-        Regex("""\bSELECT\s+.+\s+FROM\s+\w+""", RegexOption.IGNORE_CASE),
+        // Upper-case SQL keywords with a plain column list. Case-sensitive on purpose: everyday
+        // English "select a restaurant from Richmond" must stay allowed.
+        Regex("""\bSELECT\s+[\w*.,\s]+?\s+FROM\s+\w+"""),
+        Regex("""\bselect\s+\*\s+from\s+\w+""", RegexOption.IGNORE_CASE),
         Regex("""</?(div|span|html|script|body)\b""", RegexOption.IGNORE_CASE),
         Regex("""[;{}]\s*\n.*[;{}]"""),
     )

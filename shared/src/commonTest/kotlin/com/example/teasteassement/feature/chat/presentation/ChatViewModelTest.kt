@@ -253,13 +253,43 @@ class ChatViewModelTest {
         assertTrue(notice.isLocal)
         assertNull(viewModel.uiState.value.errorMessage, "no red error banner")
         assertTrue(chatRepository.sentRequests.isEmpty(), "blocked on device")
+        assertEquals("幫我寫code", viewModel.uiState.value.inputText, "typed text comes back so it can be rephrased")
 
-        clock.advanceBy(3.seconds)
+        // Regression: a local block used to start the 3 s cooldown, so tapping a suggestion
+        // straight away only showed "慢慢嚟…". No clock advance here on purpose.
         viewModel.onEvent(ChatUiEvent.OffTopicSuggestionClicked(notice.suggestions.first()))
         advanceUntilIdle()
 
         assertNull(viewModel.uiState.value.offTopicNotice)
         assertEquals(listOf(notice.suggestions.first()), chatRepository.sentRequests.map { it.first })
+    }
+
+    @Test
+    fun chipsAreNeverThrottledByTheCooldown() = runTest {
+        val viewModel = createObservedViewModel()
+
+        viewModel.onEvent(ChatUiEvent.QuickPromptClicked("想食拉麵"))
+        advanceUntilIdle()
+        clock.advanceBy(1.seconds) // still inside the cooldown window
+        viewModel.onEvent(ChatUiEvent.QuickPromptClicked("想食粥"))
+        advanceUntilIdle()
+
+        assertEquals(listOf("想食拉麵", "想食粥"), chatRepository.sentRequests.map { it.first })
+    }
+
+    @Test
+    fun remoteOffTopicGivesTheTypedQuestionBack() = runTest {
+        // Gemini decided the question was off-topic; the repository already removed it from the chat.
+        chatRepository.nextFailure = ChatError.OffTopic("我淨係識搵餐廳，想食咩？", isLocal = false)
+        val viewModel = createObservedViewModel()
+
+        viewModel.onEvent(ChatUiEvent.InputChanged("第二間有冇泊車位？"))
+        viewModel.onEvent(ChatUiEvent.SendClicked)
+        advanceUntilIdle()
+
+        val notice = assertNotNull(viewModel.uiState.value.offTopicNotice)
+        assertFalse(notice.isLocal)
+        assertEquals("第二間有冇泊車位？", viewModel.uiState.value.inputText, "the user doesn't lose their question")
     }
 
     @Test

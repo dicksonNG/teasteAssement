@@ -23,7 +23,12 @@ internal object GeminiResponseSchema {
         putJsonObject("properties") {
             putJsonObject("isOffTopic") {
                 put("type", "BOOLEAN")
-                put("description", "true if the user's message is NOT about food, restaurants, menus, dining or bookings in Metro Vancouver")
+                put(
+                    "description",
+                    "true ONLY if the message is clearly unrelated to food or dining (e.g. coding, homework, translation). " +
+                        "Follow-ups about recommended restaurants (parking, transit, hours, price, ambience), " +
+                        "anything referring to earlier turns, and greetings or thanks are on-topic: false. When unsure: false.",
+                )
             }
             putJsonObject("reply") {
                 put("type", "STRING")

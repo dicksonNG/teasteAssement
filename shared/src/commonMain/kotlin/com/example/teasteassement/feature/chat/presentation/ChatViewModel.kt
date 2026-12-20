@@ -88,8 +88,8 @@ class ChatViewModel(
         when (event) {
             // Hard limit while typing; the guard re-checks pasted / programmatic text.
             is ChatUiEvent.InputChanged -> localState.update { it.copy(inputText = event.text.take(DiningQueryGuard.MAX_LENGTH)) }
-            ChatUiEvent.SendClicked -> send(localState.value.inputText)
-            is ChatUiEvent.QuickPromptClicked -> send(event.prompt)
+            ChatUiEvent.SendClicked -> send(localState.value.inputText, fromChip = false)
+            is ChatUiEvent.QuickPromptClicked -> send(event.prompt, fromChip = true)
             is ChatUiEvent.RestaurantCardToggled -> localState.update {
                 val keys = it.expandedCardKeys
                 it.copy(expandedCardKeys = if (event.key in keys) keys - event.key else keys + event.key)
@@ -115,7 +115,7 @@ class ChatViewModel(
                 it.copy(selectedFriendIds = if (event.friendId in ids) ids - event.friendId else ids + event.friendId)
             }
             ChatUiEvent.GroupModeCleared -> localState.update { it.copy(selectedFriendIds = emptySet()) }
-            is ChatUiEvent.OffTopicSuggestionClicked -> send(event.prompt)
+            is ChatUiEvent.OffTopicSuggestionClicked -> send(event.prompt, fromChip = true)
             ChatUiEvent.OffTopicDismissed -> localState.update { it.copy(offTopicNotice = null) }
             ChatUiEvent.ImportFriendsClicked -> {
                 localState.update { it.copy(showGroupPicker = false) }
@@ -124,21 +124,30 @@ class ChatViewModel(
         }
     }
 
-    private fun send(text: String) {
+    /**
+     * @param fromChip true for quick-prompt / suggestion chips: the app offered that text, so
+     * tapping it is never throttled and its text is never put back in the input box.
+     */
+    private fun send(text: String, fromChip: Boolean) {
         val trimmed = text.trim()
         if (trimmed.isEmpty() || localState.value.sendStatus == SendStatus.Sending) return
 
-        // Client-side cooldown: rapid repeat taps don't each cost an AI request.
-        val now = clock.now()
-        val last = lastSubmitAt
-        if (last != null && now - last < SEND_COOLDOWN) {
-            emit(ChatUiEffect.ShowSnackbar("慢慢嚟，等幾秒先再問啦"))
-            return
+        // Client-side cooldown so rapid typed repeats don't each cost an AI request. Only messages
+        // that will really reach the AI count: a message the on-device guard blocks costs nothing,
+        // so it must not lock the user out of the suggestion chips it shows.
+        val reachesAi = DiningQueryGuard.check(trimmed) == DiningQueryGuard.Result.Allowed
+        if (reachesAi) {
+            val now = clock.now()
+            val last = lastSubmitAt
+            if (!fromChip && last != null && now - last < SEND_COOLDOWN) {
+                emit(ChatUiEffect.ShowSnackbar("慢慢嚟，等幾秒先再問啦"))
+                return
+            }
+            lastSubmitAt = now
         }
-        lastSubmitAt = now
 
         localState.update { it.copy(inputText = "", sendStatus = SendStatus.Sending, offTopicNotice = null) }
-        request(trimmed, isRetry = false)
+        request(trimmed, isRetry = false, restoreTextOnOffTopic = !fromChip)
     }
 
     /** Re-asks the AI for the failed message without saving the user's bubble twice; keeps any new typing. */
@@ -148,7 +157,7 @@ class ChatViewModel(
         request(text, isRetry = true)
     }
 
-    private fun request(trimmed: String, isRetry: Boolean) {
+    private fun request(trimmed: String, isRetry: Boolean, restoreTextOnOffTopic: Boolean = false) {
         viewModelScope.launch {
             // Deleted friends simply drop out of the selection.
             val diningFriends = friends.value.filter { it.id in localState.value.selectedFriendIds }
@@ -156,9 +165,15 @@ class ChatViewModel(
                 .onSuccess { localState.update { it.copy(sendStatus = SendStatus.Idle) } }
                 .onFailure { error ->
                     if (error is ChatError.OffTopic) {
-                        // Not an error: a friendly nudge back to dining, no retry button.
+                        // Not an error: a friendly nudge back to dining, no retry button. The message
+                        // was not kept in the chat, so give typed text back (unless the user has
+                        // started typing something new) — they can rephrase instead of retyping.
                         localState.update {
-                            it.copy(sendStatus = SendStatus.Idle, offTopicNotice = OffTopicNoticeUi(error.userMessage, error.isLocal))
+                            it.copy(
+                                sendStatus = SendStatus.Idle,
+                                offTopicNotice = OffTopicNoticeUi(error.userMessage, error.isLocal),
+                                inputText = if (restoreTextOnOffTopic && it.inputText.isBlank()) trimmed else it.inputText,
+                            )
                         }
                         return@onFailure
                     }

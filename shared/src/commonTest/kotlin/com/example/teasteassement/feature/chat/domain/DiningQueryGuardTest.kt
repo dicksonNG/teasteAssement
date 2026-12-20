@@ -28,6 +28,12 @@ class DiningQueryGuardTest {
             "imported wagyu 牛扒邊間好",
             "做完功課想食宵夜，有冇推介",
             "SELECT 一間平啲嘅日本餐廳", // "SELECT" without FROM is just English
+            // Regression: these used to be blocked as code by the select/fun/class patterns.
+            "Can you select a cheap restaurant from Richmond?",
+            "help me select a dish from the menu",
+            "any fun place (cheap) to eat in Richmond?",
+            "fun date (anniversary) dinner idea",
+            "cooking class Richmond (weekend) 有冇",
         ).forEach { assertEquals(DiningQueryGuard.Result.Allowed, DiningQueryGuard.check(it), it) }
     }
 
@@ -39,6 +45,10 @@ class DiningQueryGuardTest {
             "class Foo(val a: Int) 點解 compile 唔到",
             "import kotlinx.coroutines.flow 有咩用",
             "SELECT name FROM users WHERE id = 1",
+            "select * from orders",
+            "def parse(row): 點解 error",
+            "function load() { return 1 }",
+            "class Repo { 點樣寫 }",
         ).forEach { assertEquals(DiningQueryGuard.Result.Blocked(Reason.CODE), DiningQueryGuard.check(it), it) }
     }
 
