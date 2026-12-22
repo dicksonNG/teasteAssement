@@ -1,6 +1,6 @@
 package com.example.teasteassement.feature.chat.data.remote.places
 
-import com.example.teasteassement.feature.chat.data.geocoding.MetroVancouverBounds
+import com.example.teasteassement.core.location.MetroVancouverBounds
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.request.get

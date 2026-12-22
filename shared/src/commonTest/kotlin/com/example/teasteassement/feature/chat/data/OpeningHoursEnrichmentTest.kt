@@ -1,5 +1,7 @@
 package com.example.teasteassement.feature.chat.data
 
+import com.example.teasteassement.feature.transit.domain.model.OriginKind
+import com.example.teasteassement.feature.transit.domain.model.ResolvedOrigin
 import com.example.teasteassement.core.network.createHttpClient
 import com.example.teasteassement.fakes.FakeAddressVerifier
 import com.example.teasteassement.fakes.TestTime
@@ -70,7 +72,7 @@ class OpeningHoursEnrichmentTest {
             ioDispatcher = StandardTestDispatcher(testScheduler),
         )
 
-        val result = enricher.enrich(suggestion, userAtWaterfront)
+        val result = enricher.enrich(suggestion, ResolvedOrigin(userAtWaterfront, OriginKind.CURRENT_LOCATION, "目前位置"))
 
         assertTrue(result.isAddressVerified)
         assertTrue(result.distanceText!!.startsWith("22.7 km"))
@@ -86,7 +88,7 @@ class OpeningHoursEnrichmentTest {
             ioDispatcher = StandardTestDispatcher(testScheduler),
         )
 
-        val result = enricher.enrich(suggestion, userLocation = null)
+        val result = enricher.enrich(suggestion, origin = null)
 
         assertTrue(result.isAddressVerified)
         assertNull(result.distanceText)

@@ -4,6 +4,7 @@
 // Re-run the tool when TransLink changes the SkyTrain network (see tools/gtfs/README.md).
 package com.example.teasteassement.feature.transit.data.skytrain
 
+import com.example.teasteassement.feature.transit.domain.model.ExpoBranch
 import com.example.teasteassement.feature.transit.domain.model.TransitLine
 
 internal object SkyTrainNetworkData {
@@ -11,8 +12,17 @@ internal object SkyTrainNetworkData {
 
     class RawStation(val id: String, val name: String, val latitude: Double, val longitude: Double, val lines: Set<TransitLine>)
 
-    /** Adjacent stations on one line; [minutes] is the median scheduled ride time (departure to departure). */
-    class RawSegment(val line: TransitLine, val fromId: String, val toId: String, val minutes: Double)
+    /**
+     * Adjacent stations on one line; [minutes] is the median scheduled ride time (departure to departure).
+     * Expo segments run from -> to away from Waterfront; [branch] is null for the shared trunk and non-Expo lines.
+     */
+    class RawSegment(
+        val line: TransitLine,
+        val fromId: String,
+        val toId: String,
+        val minutes: Double,
+        val branch: ExpoBranch? = null,
+    )
 
     val stations: List<RawStation> = listOf(
         RawStation("99944", "22nd Street", 49.200059, -122.948980, setOf(TransitLine.EXPO)),
@@ -73,13 +83,12 @@ internal object SkyTrainNetworkData {
 
     val segments: List<RawSegment> = listOf(
         RawSegment(TransitLine.EXPO, "12034", "99933", 2.0),
-        RawSegment(TransitLine.EXPO, "99917", "99936", 3.0),
         RawSegment(TransitLine.EXPO, "99917", "99937", 3.0),
-        RawSegment(TransitLine.EXPO, "99925", "99926", 2.0),
-        RawSegment(TransitLine.EXPO, "99926", "99948", 4.0),
+        RawSegment(TransitLine.EXPO, "99926", "99925", 2.0, ExpoBranch.PRODUCTION_WAY),
         RawSegment(TransitLine.EXPO, "99933", "99934", 1.0),
         RawSegment(TransitLine.EXPO, "99934", "99935", 1.0),
         RawSegment(TransitLine.EXPO, "99935", "99936", 2.0),
+        RawSegment(TransitLine.EXPO, "99936", "99917", 3.0),
         RawSegment(TransitLine.EXPO, "99937", "99938", 2.0),
         RawSegment(TransitLine.EXPO, "99938", "99939", 2.0),
         RawSegment(TransitLine.EXPO, "99939", "99940", 2.0),
@@ -89,12 +98,13 @@ internal object SkyTrainNetworkData {
         RawSegment(TransitLine.EXPO, "99943", "99944", 2.0),
         RawSegment(TransitLine.EXPO, "99944", "99945", 3.0),
         RawSegment(TransitLine.EXPO, "99945", "99946", 2.0),
-        RawSegment(TransitLine.EXPO, "99946", "99947", 3.0),
-        RawSegment(TransitLine.EXPO, "99946", "99949", 3.0),
-        RawSegment(TransitLine.EXPO, "99947", "99948", 2.0),
-        RawSegment(TransitLine.EXPO, "99949", "99950", 3.0),
-        RawSegment(TransitLine.EXPO, "99950", "99951", 2.0),
-        RawSegment(TransitLine.EXPO, "99951", "99952", 1.0),
+        RawSegment(TransitLine.EXPO, "99946", "99947", 3.0, ExpoBranch.PRODUCTION_WAY),
+        RawSegment(TransitLine.EXPO, "99946", "99949", 3.0, ExpoBranch.KING_GEORGE),
+        RawSegment(TransitLine.EXPO, "99947", "99948", 2.0, ExpoBranch.PRODUCTION_WAY),
+        RawSegment(TransitLine.EXPO, "99948", "99926", 4.0, ExpoBranch.PRODUCTION_WAY),
+        RawSegment(TransitLine.EXPO, "99949", "99950", 3.0, ExpoBranch.KING_GEORGE),
+        RawSegment(TransitLine.EXPO, "99950", "99951", 2.0, ExpoBranch.KING_GEORGE),
+        RawSegment(TransitLine.EXPO, "99951", "99952", 1.0, ExpoBranch.KING_GEORGE),
         RawSegment(TransitLine.MILLENNIUM, "99916", "99917", 2.0),
         RawSegment(TransitLine.MILLENNIUM, "99917", "99918", 3.0),
         RawSegment(TransitLine.MILLENNIUM, "99918", "99919", 1.0),

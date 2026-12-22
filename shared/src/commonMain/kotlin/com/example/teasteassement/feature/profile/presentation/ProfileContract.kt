@@ -71,7 +71,7 @@ data class ImportDialogState(
 }
 
 @Immutable
-data class HomeAreaUi(val id: String, val name: String)
+data class HomeAreaUi(val id: String, val name: String, val city: String)
 
 @Immutable
 data class HomeAreaPickerState(

@@ -1,5 +1,6 @@
 package com.example.teasteassement.feature.transit
 
+import com.example.teasteassement.feature.transit.domain.model.TransitOption
 import com.example.teasteassement.fakes.TestTime
 import com.example.teasteassement.fakes.TransitTestData
 import com.example.teasteassement.feature.transit.domain.TransitTextFormatter
@@ -38,7 +39,7 @@ class TransitTextFormatterTest {
 
     @Test
     fun departureTextPadsMinutesAndNamesTheLine() {
-        val text = TransitTextFormatter.departureText(at(6, 5), TransitTestData.estimate(total = 35), TestTime.vancouver)
+        val text = TransitTextFormatter.departureText(at(6, 5), TransitOption.Ride(TransitTestData.estimate(total = 35)), TestTime.vancouver)
 
         assertEquals("6:05 出門搭 Expo Line（約 35 分鐘）", text)
     }
@@ -49,13 +50,13 @@ class TransitTextFormatterTest {
 
         assertEquals(
             "17:15 出門搭 Canada Line 轉 Expo Line（約 40 分鐘）",
-            TransitTextFormatter.departureText(at(17, 15), estimate, TestTime.vancouver),
+            TransitTextFormatter.departureText(at(17, 15), TransitOption.Ride(estimate), TestTime.vancouver),
         )
     }
 
     @Test
     fun departureTextFallsBackToGenericNameWithoutLines() {
-        val text = TransitTextFormatter.departureText(at(9, 0), TransitTestData.estimate(lines = emptyList()), TestTime.vancouver)
+        val text = TransitTextFormatter.departureText(at(9, 0), TransitOption.Ride(TransitTestData.estimate(lines = emptyList())), TestTime.vancouver)
 
         assertTrue(text.startsWith("9:00 出門搭 SkyTrain（"), text)
     }
@@ -65,7 +66,7 @@ class TransitTextFormatterTest {
         val texts = listOf(
             TransitTextFormatter.cardText(TransitTestData.estimate()),
             TransitTextFormatter.stationText(StationProximity(TransitTestData.metrotown, 6)),
-            TransitTextFormatter.departureText(at(6, 25), TransitTestData.estimate(), TestTime.vancouver),
+            TransitTextFormatter.departureText(at(6, 25), TransitOption.Ride(TransitTestData.estimate()), TestTime.vancouver),
         )
         texts.forEach { text ->
             // Emoji live in supplementary planes (surrogate pairs) or the misc-symbols blocks.

@@ -1,8 +1,9 @@
 package com.example.teasteassement.feature.chat.data.enrichment
 
 import com.example.teasteassement.core.common.suspendRunCatching
-import com.example.teasteassement.feature.chat.data.geocoding.MetroVancouverBounds
+import com.example.teasteassement.core.location.MetroVancouverBounds
 import com.example.teasteassement.feature.chat.domain.model.GeoPoint
+import com.example.teasteassement.feature.chat.domain.model.HintMode
 import com.example.teasteassement.feature.chat.domain.model.RestaurantCardInfo
 import com.example.teasteassement.feature.chat.domain.model.TransitHint
 import com.example.teasteassement.feature.chat.domain.model.calculateDistanceKm
@@ -11,6 +12,8 @@ import com.example.teasteassement.feature.chat.domain.repository.AddressVerifier
 import com.example.teasteassement.feature.chat.domain.repository.RestaurantEnricher
 import com.example.teasteassement.feature.transit.domain.TransitTextFormatter
 import com.example.teasteassement.feature.transit.domain.model.EstimateSource
+import com.example.teasteassement.feature.transit.domain.model.ResolvedOrigin
+import com.example.teasteassement.feature.transit.domain.model.TransitOption
 import com.example.teasteassement.feature.transit.domain.repository.TransitPlanner
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
@@ -31,43 +34,57 @@ class RestaurantEnricherImpl(
     private val ioDispatcher: CoroutineDispatcher,
 ) : RestaurantEnricher {
 
-    override suspend fun enrich(restaurant: RestaurantCardInfo, userLocation: GeoPoint?): RestaurantCardInfo =
+    override suspend fun enrich(restaurant: RestaurantCardInfo, origin: ResolvedOrigin?): RestaurantCardInfo =
         withContext(ioDispatcher) {
             val enriched = withTimeoutOrNull(GEOCODER_TIMEOUT_MILLIS) { enrichWithGeocoder(restaurant) }
                 ?: restaurant
-            enriched.withDistanceFrom(userLocation)
+            enriched.withDistanceFrom(origin)
         }
 
-    private suspend fun RestaurantCardInfo.withDistanceFrom(user: GeoPoint?): RestaurantCardInfo {
+    /** Distance and transit are both measured from the same [origin]. */
+    private suspend fun RestaurantCardInfo.withDistanceFrom(origin: ResolvedOrigin?): RestaurantCardInfo {
         val lat = latitude ?: return this
         val lng = longitude ?: return this
         val point = GeoPoint(lat, lng)
-        val withDistance = if (user == null) {
+        val withDistance = if (origin == null) {
             this
         } else {
-            copy(distanceText = formatDistanceAndDriveTime(calculateDistanceKm(user, point)))
+            copy(distanceText = formatDistanceAndDriveTime(calculateDistanceKm(origin.point, point)))
         }
-        return withDistance.copy(transit = transitHint(user, point))
+        return withDistance.copy(transit = transitHint(origin, point))
     }
 
     /**
-     * Full hint (ride estimate + station text) when a route exists; station-only hint
-     * (text = "近 X 站 · 行 N 分鐘", totalMinutes = walk minutes, 0 transfers) when we only
-     * know the restaurant is near a station; null when neither applies (UI shows the distance pill).
+     * RIDE: SkyTrain estimate. WALK: walking beats riding (text = walkText). STATION_ONLY: no usable trip
+     * but the restaurant is near a station (text = "近 X 站 · 行 N 分鐘", totalMinutes = the walk to that
+     * station, NOT a trip time). Null when nothing applies (UI shows the distance pill).
      */
-    private suspend fun transitHint(user: GeoPoint?, restaurant: GeoPoint): TransitHint? =
+    private suspend fun transitHint(origin: ResolvedOrigin?, restaurant: GeoPoint): TransitHint? =
         suspendRunCatching {
             val proximity = offlinePlanner.nearestStation(restaurant)
             val stationText = proximity?.let(TransitTextFormatter::stationText)
-            val estimate = user?.let { offlinePlanner.estimate(it, restaurant) }
+            val label = origin?.label
+            val option = origin?.let { offlinePlanner.plan(it.point, restaurant) }
             when {
-                estimate != null -> TransitHint(
-                    text = TransitTextFormatter.cardText(estimate),
+                option is TransitOption.Ride -> TransitHint(
+                    text = TransitTextFormatter.cardText(option.estimate),
                     stationText = stationText,
-                    totalMinutes = estimate.totalMinutes,
-                    transfers = estimate.transfers,
-                    lines = estimate.lines,
-                    source = estimate.source,
+                    totalMinutes = option.estimate.totalMinutes,
+                    transfers = option.estimate.transfers,
+                    lines = option.estimate.lines,
+                    source = option.estimate.source,
+                    mode = HintMode.RIDE,
+                    originLabel = label,
+                )
+                option is TransitOption.WalkOnly -> TransitHint(
+                    text = TransitTextFormatter.walkText(option),
+                    stationText = stationText,
+                    totalMinutes = option.walkMinutes,
+                    transfers = 0,
+                    lines = emptyList(),
+                    source = EstimateSource.OFFLINE_SKYTRAIN,
+                    mode = HintMode.WALK,
+                    originLabel = label,
                 )
                 proximity != null -> TransitHint(
                     text = stationText.orEmpty(),
@@ -76,6 +93,8 @@ class RestaurantEnricherImpl(
                     transfers = 0,
                     lines = proximity.station.lines.toList(),
                     source = EstimateSource.OFFLINE_SKYTRAIN,
+                    mode = HintMode.STATION_ONLY,
+                    originLabel = label,
                 )
                 else -> null
             }

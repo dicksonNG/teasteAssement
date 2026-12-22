@@ -49,6 +49,8 @@ import com.example.teasteassement.core.designsystem.RestaurantImage
 import com.example.teasteassement.core.designsystem.StationPill
 import com.example.teasteassement.core.designsystem.TransitPill
 import com.example.teasteassement.core.designsystem.AppTheme
+import com.example.teasteassement.core.designsystem.WalkPill
+import com.example.teasteassement.feature.chat.presentation.TransitPillMode
 import com.example.teasteassement.feature.chat.presentation.TransitPillUi
 import androidx.compose.ui.tooling.preview.Preview
 import com.example.teasteassement.feature.chat.presentation.RestaurantCardUi
@@ -115,13 +117,30 @@ fun RestaurantCard(
                 ) {
                     card.openStatus?.let { OpenStatusPill(it.isOpen, it.label) }
                     if (card.transit != null) {
-                        TransitPill(card.transit.text)
-                        card.transit.stationText?.let { StationPill(it) }
+                        when (card.transit.mode) {
+                            TransitPillMode.RIDE -> {
+                                TransitPill(card.transit.text)
+                                card.transit.stationText?.let { StationPill(it) }
+                            }
+                            TransitPillMode.WALK -> {
+                                WalkPill(card.transit.text)
+                                card.transit.stationText?.let { StationPill(it) }
+                            }
+                            TransitPillMode.STATION_ONLY -> StationPill(card.transit.stationText ?: card.transit.text)
+                        }
                         card.transitConstraintNote?.let { ConstraintNotePill(it) }
                     } else {
                         card.distanceText?.let { DistancePill(it) }
                     }
                 }
+            }
+
+            card.transit?.originLabel?.let { label ->
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
 
             card.address?.let { AddressRow(it, card.isAddressVerified, onClick = onOpenDetail) }
@@ -305,6 +324,39 @@ private fun RestaurantCardConstraintNotMetPreview() {
     AppTheme {
         RestaurantCard(
             card = previewCard(transit = TransitPillUi("SkyTrain 約 32 分鐘，轉 1 次車", null), note = "要轉車"),
+            expanded = false, onToggle = {}, onOpenDetail = {}, onOpenMap = {}, onBook = {},
+        )
+    }
+}
+
+@Preview
+@Composable
+private fun RestaurantCardWalkPreview() {
+    AppTheme {
+        RestaurantCard(
+            card = previewCard(transit = TransitPillUi("行路約 8 分鐘，唔使搭車", "近 Coquitlam Central 站 · 行 8 分鐘", TransitPillMode.WALK, "由屋企（Coquitlam Central）計")),
+            expanded = false, onToggle = {}, onOpenDetail = {}, onOpenMap = {}, onBook = {},
+        )
+    }
+}
+
+@Preview
+@Composable
+private fun RestaurantCardRideWithOriginPreview() {
+    AppTheme {
+        RestaurantCard(
+            card = previewCard(transit = TransitPillUi("SkyTrain 約 25 分鐘，唔使轉車", "近 Metrotown 站 · 行 6 分鐘", TransitPillMode.RIDE, "由目前位置計")),
+            expanded = false, onToggle = {}, onOpenDetail = {}, onOpenMap = {}, onBook = {},
+        )
+    }
+}
+
+@Preview
+@Composable
+private fun RestaurantCardStationOnlyPreview() {
+    AppTheme {
+        RestaurantCard(
+            card = previewCard(transit = TransitPillUi("近 Metrotown 站 · 行 6 分鐘", null, TransitPillMode.STATION_ONLY, null)),
             expanded = false, onToggle = {}, onOpenDetail = {}, onOpenMap = {}, onBook = {},
         )
     }

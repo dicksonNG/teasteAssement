@@ -1,6 +1,7 @@
 package com.example.teasteassement.feature.chat.data.geocoding
 
 import com.example.teasteassement.core.common.AppLog
+import com.example.teasteassement.core.location.MetroVancouverBounds
 import com.example.teasteassement.core.common.suspendRunCatching
 import com.example.teasteassement.feature.chat.domain.model.GeoMatch
 import com.example.teasteassement.feature.chat.domain.model.GeoPoint

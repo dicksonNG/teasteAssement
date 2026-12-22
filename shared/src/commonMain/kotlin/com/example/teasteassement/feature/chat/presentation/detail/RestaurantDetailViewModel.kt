@@ -9,7 +9,18 @@ import com.example.teasteassement.feature.chat.domain.model.dialablePhoneNumber
 import com.example.teasteassement.feature.chat.domain.usecase.EnrichRestaurantDetailUseCase
 import com.example.teasteassement.feature.chat.domain.usecase.GetRestaurantDetailUseCase
 import com.example.teasteassement.feature.chat.presentation.openStatusUi
+import com.example.teasteassement.core.location.GeoPoint
+import com.example.teasteassement.feature.chat.presentation.initialOriginChoice
+import com.example.teasteassement.feature.profile.domain.usecase.GetTasteProfileUseCase
+import com.example.teasteassement.feature.transit.domain.TransitTextFormatter
+import com.example.teasteassement.feature.transit.domain.model.OriginChoice
+import com.example.teasteassement.feature.transit.domain.model.OriginKind
 import com.example.teasteassement.feature.transit.domain.model.TransitLinks
+import com.example.teasteassement.feature.transit.domain.model.TransitOption
+import com.example.teasteassement.feature.transit.domain.usecase.GetTransitToRestaurantUseCase
+import com.example.teasteassement.feature.transit.domain.usecase.TransitResult
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
 import com.example.teasteassement.feature.chat.presentation.ratingLabel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -30,6 +41,8 @@ class RestaurantDetailViewModel(
     index: Int,
     getRestaurantDetail: GetRestaurantDetailUseCase,
     private val enrichRestaurantDetail: EnrichRestaurantDetailUseCase,
+    private val getTransitToRestaurant: GetTransitToRestaurantUseCase,
+    getTasteProfile: GetTasteProfileUseCase,
 ) : ViewModel() {
 
     private val _effects = Channel<RestaurantDetailUiEffect>(Channel.BUFFERED)
@@ -41,7 +54,23 @@ class RestaurantDetailViewModel(
     private val isHoursExpanded = MutableStateFlow(false)
     private val isPlaceLoading = MutableStateFlow(false)
 
+    /** The chip the user tapped; null = still the card's own origin. Never written back to the saved card. */
+    private val chosenOrigin = MutableStateFlow<OriginChoice?>(null)
+    private val transit = MutableStateFlow(TransitState())
+    private val homeAreaSet = MutableStateFlow(false)
+
+    private data class TransitState(
+        val loading: Boolean = true,
+        val result: TransitResult? = null,
+        val computed: Boolean = false,
+        val choice: OriginChoice = OriginChoice.AUTO,
+    )
+
+    private data class TransitInput(val destination: GeoPoint?, val cardChoice: OriginChoice, val homeSet: Boolean, val chosen: OriginChoice?)
+
     init {
+        observeHomeArea(getTasteProfile)
+        observeTransit(getRestaurantDetail(messageId, index))
         // One Places lookup when the screen first opens (the ViewModel survives rotation).
         // Failure is silent: the card stays usable and the next open retries.
         viewModelScope.launch {
@@ -54,10 +83,56 @@ class RestaurantDetailViewModel(
         }
     }
 
-    val uiState: StateFlow<RestaurantDetailUiState> = combine(getRestaurantDetail(messageId, index), isHoursExpanded, isPlaceLoading) { restaurant, expanded, loading ->
+    private fun observeHomeArea(getTasteProfile: GetTasteProfileUseCase) {
+        viewModelScope.launch {
+            getTasteProfile().catch { }.collect { homeAreaSet.value = it.homeAreaId != null }
+        }
+    }
+
+    /** Offline planner: recompute whenever the restaurant, the chip or the home area changes. */
+    private fun observeTransit(restaurantFlow: Flow<RestaurantCardInfo?>) {
+        viewModelScope.launch {
+            combine(
+                restaurantFlow.catch { emit(null) }.map { info ->
+                    val point = if (info?.latitude != null && info.longitude != null) GeoPoint(info.latitude, info.longitude) else null
+                    point to info?.transit.initialOriginChoice()
+                }.distinctUntilChanged(),
+                homeAreaSet,
+                chosenOrigin,
+            ) { (point, cardChoice), homeSet, chosen -> TransitInput(point, cardChoice, homeSet, chosen) }
+                .collectLatest { input ->
+                    val destination = input.destination
+                    var choice = input.chosen ?: input.cardChoice
+                    if (choice == OriginChoice.HOME_AREA && !input.homeSet) choice = OriginChoice.AUTO
+                    if (destination == null) {
+                        transit.value = TransitState(loading = false, computed = true, choice = choice)
+                        return@collectLatest
+                    }
+                    transit.update { it.copy(loading = true, choice = choice) }
+                    val result = getTransitToRestaurant(destination, choice)
+                    transit.value = TransitState(loading = false, result = result, computed = true, choice = choice)
+                }
+        }
+    }
+
+    val uiState: StateFlow<RestaurantDetailUiState> = combine(
+        combine(getRestaurantDetail(messageId, index), isHoursExpanded, isPlaceLoading, ::Triple),
+        transit,
+        homeAreaSet,
+    ) { (restaurant, expanded, loading), transitState, homeSet ->
         this.restaurant = restaurant
-        restaurant?.let { RestaurantDetailUiState.Content(it.toDetailUi(), isHoursExpanded = expanded, isPlaceLoading = loading) }
-            ?: RestaurantDetailUiState.NotFound
+        restaurant?.let { info ->
+            RestaurantDetailUiState.Content(
+                restaurant = info.toDetailUi(),
+                isHoursExpanded = expanded,
+                isPlaceLoading = loading,
+                originChoice = transitState.result?.origin?.kind?.toChoice() ?: transitState.choice,
+                isHomeAreaSet = homeSet,
+                transitLoading = transitState.loading,
+                transit = if (transitState.computed) transitState.toUi(info) else null,
+                showAlertsButton = TransitLinks.ALERTS_URL.isNotBlank(),
+            )
+        } ?: RestaurantDetailUiState.NotFound
     }
         .catch { emit(RestaurantDetailUiState.NotFound) }
         .stateIn(
@@ -65,6 +140,20 @@ class RestaurantDetailViewModel(
             started = SharingStarted.WhileSubscribed(5_000),
             initialValue = RestaurantDetailUiState.Loading,
         )
+
+    private fun TransitState.toUi(info: RestaurantCardInfo): TransitDetailUi {
+        val origin = result?.origin ?: return TransitDetailUi.Unavailable(NO_ORIGIN_MESSAGE, originText = null)
+        val originText = TransitTextFormatter.originText(origin)
+        return when (val option = result.option) {
+            is TransitOption.Ride -> TransitDetailUi.Ride(
+                estimateText = TransitTextFormatter.cardText(option.estimate),
+                stationText = info.transit?.stationText?.takeIf { it.isNotBlank() },
+                originText = originText,
+            )
+            is TransitOption.WalkOnly -> TransitDetailUi.Walk(TransitTextFormatter.walkText(option), originText)
+            is TransitOption.Unavailable -> TransitDetailUi.Unavailable(NO_STATION_MESSAGE, originText)
+        }
+    }
 
     fun onEvent(event: RestaurantDetailUiEvent) {
         val restaurant = (uiState.value as? RestaurantDetailUiState.Content)?.restaurant
@@ -75,6 +164,11 @@ class RestaurantDetailViewModel(
             }
             RestaurantDetailUiEvent.TransitAlertsClicked ->
                 TransitLinks.ALERTS_URL.takeIf { it.isNotBlank() }?.let { RestaurantDetailUiEffect.OpenUrl(it) }
+            is RestaurantDetailUiEvent.TransitOriginSelected -> {
+                if (event.choice != OriginChoice.HOME_AREA || homeAreaSet.value) chosenOrigin.value = event.choice
+                null
+            }
+            RestaurantDetailUiEvent.SetHomeAreaClicked -> RestaurantDetailUiEffect.OpenProfile
             RestaurantDetailUiEvent.BackClicked -> RestaurantDetailUiEffect.NavigateBack
             RestaurantDetailUiEvent.OpenInMapsClicked -> restaurant?.let {
                 RestaurantDetailUiEffect.OpenMap(it.name, it.mapsLocation)
@@ -129,14 +223,16 @@ private fun RestaurantCardInfo.toDetailUi(): RestaurantDetailUi = RestaurantDeta
     openStatus = openStatusUi(Clock.System.now().toEpochMilliseconds()),
     distanceText = distanceText,
     weeklyHours = weeklyHours,
-    transit = transit?.let {
-        TransitDetailUi(
-            estimateText = it.text,
-            stationText = it.stationText?.takeIf { s -> s != it.text },
-            showAlertsButton = TransitLinks.ALERTS_URL.isNotBlank(),
-        )
-    },
 )
+
+private fun OriginKind.toChoice(): OriginChoice = when (this) {
+    OriginKind.CURRENT_LOCATION -> OriginChoice.CURRENT_LOCATION
+    OriginKind.HOME_AREA -> OriginChoice.HOME_AREA
+}
+
+private const val NO_STATION_MESSAGE = "附近冇 SkyTrain 站，暫時計唔到公共交通時間"
+private const val NO_ORIGIN_MESSAGE = "未知你喺邊，暫時計唔到公共交通時間"
+
 
 internal fun RestaurantCardInfo.toBookingUi(): BookingUi = when (bookingOption()) {
     is BookingOption.Website -> BookingUi(

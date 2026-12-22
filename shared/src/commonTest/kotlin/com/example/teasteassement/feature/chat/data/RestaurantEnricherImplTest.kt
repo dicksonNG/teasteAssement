@@ -1,9 +1,14 @@
 package com.example.teasteassement.feature.chat.data
 
+import com.example.teasteassement.feature.transit.domain.model.OriginKind
+import com.example.teasteassement.feature.transit.domain.model.ResolvedOrigin
 import com.example.teasteassement.fakes.FakeAddressVerifier
 import com.example.teasteassement.feature.chat.data.enrichment.RestaurantEnricherImpl
 import com.example.teasteassement.feature.transit.data.OfflineSkyTrainPlanner
 import com.example.teasteassement.feature.chat.domain.model.GeoMatch
+import com.example.teasteassement.feature.chat.domain.model.HintMode
+import com.example.teasteassement.feature.chat.domain.model.calculateDistanceKm
+import com.example.teasteassement.feature.chat.domain.model.formatDistanceAndDriveTime
 import com.example.teasteassement.feature.chat.domain.model.GeoPoint
 import com.example.teasteassement.feature.chat.domain.model.RestaurantCardInfo
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -106,7 +111,7 @@ class RestaurantEnricherImplTest {
     fun restaurantNearStationGetsRideEstimateAndStationText() = runTest {
         val verifier = FakeAddressVerifier(mapOf(metrotownRestaurant.address!! to GeoMatch(metrotownPoint, isStreetLevel = true)))
 
-        val hint = enricher(verifier).enrich(metrotownRestaurant, userInVancouver).transit
+        val hint = enricher(verifier).enrich(metrotownRestaurant, ResolvedOrigin(userInVancouver, OriginKind.CURRENT_LOCATION, "目前位置")).transit
 
         assertTrue(hint != null && hint.text.startsWith("SkyTrain 約"), "was $hint")
         assertTrue(hint.stationText!!.contains("Metrotown"), "was ${hint.stationText}")
@@ -116,7 +121,7 @@ class RestaurantEnricherImplTest {
     fun withoutUserLocationOnlyTheStationTextIsSet() = runTest {
         val verifier = FakeAddressVerifier(mapOf(metrotownRestaurant.address!! to GeoMatch(metrotownPoint, isStreetLevel = true)))
 
-        val result = enricher(verifier).enrich(metrotownRestaurant, userLocation = null)
+        val result = enricher(verifier).enrich(metrotownRestaurant, origin = null)
 
         assertNull(result.distanceText)
         assertEquals(result.transit!!.stationText, result.transit!!.text)
@@ -125,6 +130,62 @@ class RestaurantEnricherImplTest {
 
     @Test
     fun unverifiedCardHasNoTransitHint() = runTest {
-        assertNull(enricher(FakeAddressVerifier()).enrich(aiSuggestion, userInVancouver).transit)
+        assertNull(enricher(FakeAddressVerifier()).enrich(aiSuggestion, ResolvedOrigin(userInVancouver, OriginKind.CURRENT_LOCATION, "目前位置")).transit)
+    }
+
+    // ---------- M1.1: one origin, three hint modes, raw origin label ----------
+
+    private val maplePoint = GeoPoint(49.2194, -122.5984) // Maple Ridge: no SkyTrain station within walking range
+    private fun verifierForMetrotown() =
+        FakeAddressVerifier(mapOf(metrotownRestaurant.address!! to GeoMatch(metrotownPoint, isStreetLevel = true)))
+
+    @Test
+    fun farAwayRideGivesRideModeWithTheRawGpsLabel() = runTest {
+        val origin = ResolvedOrigin(userInVancouver, OriginKind.CURRENT_LOCATION, "目前位置")
+
+        val hint = enricher(verifierForMetrotown()).enrich(metrotownRestaurant, origin).transit!!
+
+        assertEquals(HintMode.RIDE, hint.mode)
+        assertEquals("目前位置", hint.originLabel, "raw label: the UI adds 「由…計」")
+    }
+
+    @Test
+    fun veryCloseOriginGivesWalkMode() = runTest {
+        val origin = ResolvedOrigin(GeoPoint(49.2275, -123.0036), OriginKind.CURRENT_LOCATION, "目前位置")
+
+        val hint = enricher(verifierForMetrotown()).enrich(metrotownRestaurant, origin).transit!!
+
+        assertEquals(HintMode.WALK, hint.mode)
+        assertTrue(hint.text.startsWith("行路約") && hint.text.endsWith("唔使搭車"), hint.text)
+        assertEquals(emptyList(), hint.lines)
+    }
+
+    @Test
+    fun originWithoutAStationGivesStationOnlyModeAndKeepsTheAreaName() = runTest {
+        val origin = ResolvedOrigin(maplePoint, OriginKind.HOME_AREA, "Maple Ridge")
+
+        val hint = enricher(verifierForMetrotown()).enrich(metrotownRestaurant, origin).transit!!
+
+        assertEquals(HintMode.STATION_ONLY, hint.mode)
+        assertEquals("Maple Ridge", hint.originLabel)
+        assertTrue(hint.text.startsWith("近 Metrotown 站"), hint.text)
+    }
+
+    @Test
+    fun distanceAndTransitAreMeasuredFromTheSameOrigin() = runTest {
+        val origin = ResolvedOrigin(maplePoint, OriginKind.HOME_AREA, "Maple Ridge")
+
+        val result = enricher(verifierForMetrotown()).enrich(metrotownRestaurant, origin)
+
+        assertEquals(formatDistanceAndDriveTime(calculateDistanceKm(maplePoint, metrotownPoint)), result.distanceText)
+        assertEquals("Maple Ridge", result.transit!!.originLabel, "the transit pill uses the origin the distance pill used")
+    }
+
+    @Test
+    fun withoutAnOriginThereIsNoLabel() = runTest {
+        val hint = enricher(verifierForMetrotown()).enrich(metrotownRestaurant, origin = null).transit!!
+
+        assertEquals(HintMode.STATION_ONLY, hint.mode)
+        assertNull(hint.originLabel)
     }
 }

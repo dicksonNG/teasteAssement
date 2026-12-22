@@ -55,6 +55,18 @@ fun TransitPill(text: String, modifier: Modifier = Modifier) {
     )
 }
 
+/** 「行路約 8 分鐘，唔使搭車」 pill (walking beats the train). */
+@Composable
+fun WalkPill(text: String, modifier: Modifier = Modifier) {
+    Pill(
+        icon = AppIcons.DirectionsWalk,
+        text = text,
+        container = MaterialTheme.colorScheme.secondaryContainer,
+        content = MaterialTheme.colorScheme.onSecondaryContainer,
+        modifier = modifier,
+    )
+}
+
 /** 「近 Metrotown 站 · 行 6 分鐘」 pill. */
 @Composable
 fun StationPill(text: String, modifier: Modifier = Modifier) {

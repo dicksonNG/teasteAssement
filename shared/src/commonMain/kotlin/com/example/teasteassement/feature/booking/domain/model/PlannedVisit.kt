@@ -1,7 +1,8 @@
 package com.example.teasteassement.feature.booking.domain.model
 
 import com.example.teasteassement.core.location.GeoPoint
-import com.example.teasteassement.feature.transit.domain.model.TransitEstimate
+import com.example.teasteassement.feature.transit.domain.model.OriginKind
+import com.example.teasteassement.feature.transit.domain.model.TransitOption
 
 data class PlannedVisit(
     val restaurantName: String,
@@ -11,12 +12,11 @@ data class PlannedVisit(
     val startEpochMillis: Long,
 )
 
-enum class DepartureOrigin { HOME_AREA, CURRENT_LOCATION }
-
 data class DeparturePlan(
     val leaveAtEpochMillis: Long,
     val text: String,
-    val estimate: TransitEstimate,
-    val origin: DepartureOrigin,
+    /** Ride or WalkOnly (never Unavailable). */
+    val option: TransitOption,
+    val origin: OriginKind,
     val originLabel: String,
 )

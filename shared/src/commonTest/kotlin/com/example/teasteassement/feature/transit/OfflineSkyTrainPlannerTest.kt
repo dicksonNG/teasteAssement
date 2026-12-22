@@ -4,6 +4,7 @@ import com.example.teasteassement.core.location.GeoPoint
 import com.example.teasteassement.feature.transit.data.OfflineSkyTrainPlanner
 import com.example.teasteassement.feature.transit.domain.model.EstimateSource
 import com.example.teasteassement.feature.transit.domain.model.TransitLine
+import com.example.teasteassement.feature.transit.domain.model.TransitOption
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -20,6 +21,9 @@ class OfflineSkyTrainPlannerTest {
 
     private val planner = OfflineSkyTrainPlanner()
 
+    private suspend fun estimateOf(origin: GeoPoint, destination: GeoPoint) =
+        (planner.plan(origin, destination) as? TransitOption.Ride)?.estimate
+
     private val metrotown = GeoPoint(49.2258, -123.0039)
     private val waterfront = GeoPoint(49.2857, -123.1118)
     private val brighouse = GeoPoint(49.1679, -123.1364)
@@ -27,7 +31,7 @@ class OfflineSkyTrainPlannerTest {
 
     @Test
     fun sameLineTripNeedsNoTransfer() = runTest {
-        val estimate = assertNotNull(planner.estimate(metrotown, waterfront))
+        val estimate = assertNotNull(estimateOf(metrotown, waterfront))
 
         assertEquals(0, estimate.transfers)
         assertEquals(listOf(TransitLine.EXPO), estimate.lines)
@@ -40,7 +44,7 @@ class OfflineSkyTrainPlannerTest {
 
     @Test
     fun crossLineTripHasExactlyOneTransfer() = runTest {
-        val estimate = assertNotNull(planner.estimate(brighouse, metrotown))
+        val estimate = assertNotNull(estimateOf(brighouse, metrotown))
 
         assertEquals(1, estimate.transfers)
         assertEquals(listOf(TransitLine.CANADA, TransitLine.EXPO), estimate.lines)
@@ -48,20 +52,20 @@ class OfflineSkyTrainPlannerTest {
 
     @Test
     fun noStationWithin1200mGivesNull() = runTest {
-        assertNull(planner.estimate(farAway, waterfront), "origin out of range")
-        assertNull(planner.estimate(metrotown, farAway), "destination out of range")
+        assertNull(estimateOf(farAway, waterfront), "origin out of range")
+        assertNull(estimateOf(metrotown, farAway), "destination out of range")
     }
 
     @Test
     fun walkingBeatsRidingForVeryClosePoints() = runTest {
         val nearMetrotown = GeoPoint(49.2262, -123.0041)
 
-        assertNull(planner.estimate(metrotown, nearMetrotown))
+        assertNull(estimateOf(metrotown, nearMetrotown))
     }
 
     @Test
     fun sameInputGivesTheSameEstimate() = runTest {
-        assertEquals(planner.estimate(brighouse, metrotown), planner.estimate(brighouse, metrotown))
+        assertEquals(estimateOf(brighouse, metrotown), estimateOf(brighouse, metrotown))
     }
 
     @Test

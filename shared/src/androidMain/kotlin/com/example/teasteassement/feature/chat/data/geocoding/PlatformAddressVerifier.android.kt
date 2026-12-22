@@ -6,10 +6,10 @@ import android.location.Address
 import android.location.Geocoder
 import android.os.Build
 import androidx.annotation.RequiresApi
-import com.example.teasteassement.feature.chat.data.geocoding.MetroVancouverBounds.EAST
-import com.example.teasteassement.feature.chat.data.geocoding.MetroVancouverBounds.NORTH
-import com.example.teasteassement.feature.chat.data.geocoding.MetroVancouverBounds.SOUTH
-import com.example.teasteassement.feature.chat.data.geocoding.MetroVancouverBounds.WEST
+import com.example.teasteassement.core.location.MetroVancouverBounds.EAST
+import com.example.teasteassement.core.location.MetroVancouverBounds.NORTH
+import com.example.teasteassement.core.location.MetroVancouverBounds.SOUTH
+import com.example.teasteassement.core.location.MetroVancouverBounds.WEST
 import com.example.teasteassement.feature.chat.domain.model.GeoMatch
 import com.example.teasteassement.feature.chat.domain.model.GeoPoint
 import com.example.teasteassement.feature.chat.domain.repository.AddressVerifier

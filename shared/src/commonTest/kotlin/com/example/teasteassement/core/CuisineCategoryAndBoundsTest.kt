@@ -2,7 +2,7 @@ package com.example.teasteassement.core
 
 import com.example.teasteassement.core.designsystem.CuisineCategory
 import com.example.teasteassement.core.designsystem.cuisineCategory
-import com.example.teasteassement.feature.chat.data.geocoding.MetroVancouverBounds
+import com.example.teasteassement.core.location.MetroVancouverBounds
 import com.example.teasteassement.feature.chat.domain.model.GeoPoint
 import kotlin.test.Test
 import kotlin.test.assertEquals

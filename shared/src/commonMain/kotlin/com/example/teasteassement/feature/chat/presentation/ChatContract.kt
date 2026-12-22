@@ -103,7 +103,15 @@ data class RestaurantCardUi(
 )
 
 @Immutable
-data class TransitPillUi(val text: String, val stationText: String?)
+data class TransitPillUi(
+    val text: String,
+    val stationText: String?,
+    val mode: TransitPillMode = TransitPillMode.RIDE,
+    /** 「目前位置」 / area name; null on old saved cards. */
+    val originLabel: String? = null,
+)
+
+enum class TransitPillMode { RIDE, WALK, STATION_ONLY }
 
 @Immutable
 data class OpenStatusUi(val isOpen: Boolean, val label: String)

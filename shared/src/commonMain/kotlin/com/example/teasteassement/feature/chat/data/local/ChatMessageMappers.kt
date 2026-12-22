@@ -4,6 +4,7 @@ import com.example.teasteassement.feature.chat.domain.model.ChatMessage
 import com.example.teasteassement.feature.chat.domain.model.MessageAuthor
 import com.example.teasteassement.feature.chat.domain.model.PlaceReview
 import com.example.teasteassement.feature.chat.domain.model.RestaurantCardInfo
+import com.example.teasteassement.feature.chat.domain.model.HintMode
 import com.example.teasteassement.feature.chat.domain.model.TransitHint
 import com.example.teasteassement.feature.transit.domain.model.EstimateSource
 import com.example.teasteassement.feature.transit.domain.model.TransitLine
@@ -100,6 +101,8 @@ private fun TransitHintJson.toDomain() = TransitHint(
     transfers = transfers,
     lines = lines.mapNotNull { name -> TransitLine.entries.firstOrNull { it.name == name } },
     source = EstimateSource.entries.firstOrNull { it.name == source } ?: EstimateSource.OFFLINE_SKYTRAIN,
+    mode = HintMode.entries.firstOrNull { it.name == mode } ?: HintMode.RIDE,
+    originLabel = originLabel,
 )
 
 private fun TransitHint.toJson() = TransitHintJson(
@@ -109,4 +112,6 @@ private fun TransitHint.toJson() = TransitHintJson(
     transfers = transfers,
     lines = lines.map { it.name },
     source = source.name,
+    mode = mode.name,
+    originLabel = originLabel,
 )

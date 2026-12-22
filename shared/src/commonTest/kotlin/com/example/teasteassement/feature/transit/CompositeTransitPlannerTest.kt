@@ -6,13 +6,13 @@ import com.example.teasteassement.fakes.FakeTransitPlanner
 import com.example.teasteassement.fakes.TransitTestData
 import com.example.teasteassement.feature.transit.data.CompositeTransitPlanner
 import com.example.teasteassement.feature.transit.data.LiveTransitProvider
+import com.example.teasteassement.feature.transit.domain.model.TransitOption
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNull
 import kotlin.time.Duration.Companion.minutes
 
 /**
@@ -21,6 +21,7 @@ import kotlin.time.Duration.Companion.minutes
  */
 class CompositeTransitPlannerTest {
 
+    private val noRoute = TransitOption.Unavailable(TransitOption.Unavailable.Reason.NO_ROUTE)
     private val origin = GeoPoint(49.2258, -123.0039)
     private val destination = GeoPoint(49.2857, -123.1118)
 
@@ -30,9 +31,9 @@ class CompositeTransitPlannerTest {
 
     @Test
     fun secondCallWithinTtlIsServedFromCache() = runTest {
-        val first = planner.estimate(origin, destination)
+        val first = planner.plan(origin, destination)
         clock.advanceBy(14.minutes)
-        val second = planner.estimate(origin, destination)
+        val second = planner.plan(origin, destination)
 
         assertEquals(1, offline.calls)
         assertEquals(first, second)
@@ -40,26 +41,26 @@ class CompositeTransitPlannerTest {
 
     @Test
     fun callAfterTtlRecomputes() = runTest {
-        planner.estimate(origin, destination)
+        planner.plan(origin, destination)
         clock.advanceBy(16.minutes)
-        planner.estimate(origin, destination)
+        planner.plan(origin, destination)
 
         assertEquals(2, offline.calls)
     }
 
     @Test
     fun nearbyOriginsShareOneCacheKey() = runTest {
-        planner.estimate(GeoPoint(49.2258, -123.0039), destination)
-        planner.estimate(GeoPoint(49.22601, -123.00391), destination) // rounds to the same 3 dp
+        planner.plan(GeoPoint(49.2258, -123.0039), destination)
+        planner.plan(GeoPoint(49.22601, -123.00391), destination) // rounds to the same 3 dp
 
         assertEquals(1, offline.calls)
     }
 
     @Test
     fun farOriginsOrDifferentDestinationsDoNotShareAKey() = runTest {
-        planner.estimate(origin, destination)
-        planner.estimate(GeoPoint(49.2300, -123.0039), destination)
-        planner.estimate(origin, GeoPoint(49.2860, -123.1118)) // destination is rounded to 4 dp only
+        planner.plan(origin, destination)
+        planner.plan(GeoPoint(49.2300, -123.0039), destination)
+        planner.plan(origin, GeoPoint(49.2860, -123.1118)) // destination is rounded to 4 dp only
 
         assertEquals(3, offline.calls)
     }
@@ -67,9 +68,9 @@ class CompositeTransitPlannerTest {
     @Test
     fun arrivalTimesInDifferentQuarterHoursAreSeparateEntries() = runTest {
         val t = clock.now()
-        planner.estimate(origin, destination, t)
-        planner.estimate(origin, destination, t)
-        planner.estimate(origin, destination, t + 30.minutes)
+        planner.plan(origin, destination, t)
+        planner.plan(origin, destination, t)
+        planner.plan(origin, destination, t + 30.minutes)
 
         assertEquals(2, offline.calls)
     }
@@ -78,8 +79,8 @@ class CompositeTransitPlannerTest {
     fun noOptionResultIsCachedToo() = runTest {
         offline.result = null
 
-        assertNull(planner.estimate(origin, destination))
-        assertNull(planner.estimate(origin, destination))
+        assertEquals(noRoute, planner.plan(origin, destination))
+        assertEquals(noRoute, planner.plan(origin, destination))
 
         assertEquals(1, offline.calls, "a null result must not trigger a recompute")
     }
@@ -88,22 +89,22 @@ class CompositeTransitPlannerTest {
     fun concurrentIdenticalCallsShareOneUnderlyingCall() = runTest {
         offline.onCall = { delay(1_000) }
 
-        val results = List(5) { async { planner.estimate(origin, destination) } }.awaitAll()
+        val results = List(5) { async { planner.plan(origin, destination) } }.awaitAll()
 
         assertEquals(1, offline.calls)
-        assertEquals(5, results.count { it == TransitTestData.estimate() })
+        assertEquals(5, results.count { it == TransitOption.Ride(TransitTestData.estimate()) })
     }
 
     @Test
     fun liveProviderIsPreferredAndFallsBackToOfflineWhenItHasNoAnswer() = runTest {
         var liveCalls = 0
-        val liveEstimate = TransitTestData.estimate(total = 12)
+        val liveEstimate = TransitOption.Ride(TransitTestData.estimate(total = 12))
         val live = LiveTransitProvider { _, _, _ -> liveCalls++; if (liveCalls == 1) liveEstimate else null }
         val composite = CompositeTransitPlanner(offline, live, clock)
 
-        assertEquals(liveEstimate, composite.estimate(origin, destination))
+        assertEquals(liveEstimate, composite.plan(origin, destination))
         assertEquals(0, offline.calls)
-        assertEquals(TransitTestData.estimate(), composite.estimate(origin, GeoPoint(49.30, -123.10)))
+        assertEquals(TransitOption.Ride(TransitTestData.estimate()), composite.plan(origin, GeoPoint(49.30, -123.10)))
         assertEquals(1, offline.calls)
     }
 
@@ -112,7 +113,7 @@ class CompositeTransitPlannerTest {
         var liveCalls = 0
         val composite = CompositeTransitPlanner(offline, LiveTransitProvider { _, _, _ -> liveCalls++; null }, clock)
 
-        repeat(35) { composite.estimate(origin, GeoPoint(49.20 + it * 0.01, -123.10)) }
+        repeat(35) { composite.plan(origin, GeoPoint(49.20 + it * 0.01, -123.10)) }
 
         assertEquals(30, liveCalls)
         assertEquals(35, offline.calls)

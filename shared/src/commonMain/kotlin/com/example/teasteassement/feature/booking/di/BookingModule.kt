@@ -44,8 +44,7 @@ val bookingModule = module {
     factory { AddVisitToCalendarUseCase(calendar = get(), timeZone = get()) }
     factory {
         PlanDepartureUseCase(
-            planner = get(), locationProvider = get(), tasteProfiles = get(), areas = get(),
-            clock = get(), timeZone = get(),
+            resolver = get(), planner = get(), clock = get(), timeZone = get(),
         )
     }
     viewModelOf(::VoiceBookingViewModel)

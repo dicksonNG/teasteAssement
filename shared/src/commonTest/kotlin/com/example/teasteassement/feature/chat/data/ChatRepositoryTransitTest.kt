@@ -1,5 +1,7 @@
 package com.example.teasteassement.feature.chat.data
 
+import com.example.teasteassement.feature.transit.domain.model.OriginKind
+import com.example.teasteassement.feature.transit.domain.model.ResolvedOrigin
 import com.example.teasteassement.core.network.AppJson
 import com.example.teasteassement.core.network.createHttpClient
 import com.example.teasteassement.fakes.FakeChatMessageDao
@@ -19,6 +21,16 @@ import com.example.teasteassement.feature.chat.domain.model.MessageAuthor
 import com.example.teasteassement.feature.chat.domain.model.RestaurantCardInfo
 import com.example.teasteassement.feature.chat.domain.repository.RestaurantEnricher
 import com.example.teasteassement.feature.profile.domain.model.TasteProfile
+import com.example.teasteassement.core.location.GeoPoint as CoreGeoPoint
+import com.example.teasteassement.fakes.FakeAddressVerifier
+import com.example.teasteassement.fakes.FakeLocationProvider
+import com.example.teasteassement.fakes.FakeMetroAreaDirectory
+import com.example.teasteassement.fakes.FakeTasteProfileRepository
+import com.example.teasteassement.feature.chat.data.enrichment.RestaurantEnricherImpl
+import com.example.teasteassement.feature.chat.domain.model.GeoMatch
+import com.example.teasteassement.feature.transit.data.OfflineSkyTrainPlanner
+import com.example.teasteassement.feature.transit.domain.TransitOriginResolver
+import com.example.teasteassement.feature.transit.domain.model.MetroArea
 import com.example.teasteassement.feature.transit.domain.model.TransitConstraints
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -78,7 +90,7 @@ class ChatRepositoryTransitTest {
     }
 
     private val passThroughEnricher = object : RestaurantEnricher {
-        override suspend fun enrich(restaurant: RestaurantCardInfo, userLocation: GeoPoint?) = restaurant
+        override suspend fun enrich(restaurant: RestaurantCardInfo, origin: ResolvedOrigin?) = restaurant
     }
 
     private fun savedCard(id: Long) = dao.rows.value.first { it.id == id }.restaurantsToDomain(json).single()
@@ -159,7 +171,7 @@ class ChatRepositoryTransitTest {
 
     /** Attaches a transit hint by restaurant name: "Transfer *" needs a transfer, "Direct *" does not, others unknown. */
     private val hintingEnricher = object : RestaurantEnricher {
-        override suspend fun enrich(restaurant: RestaurantCardInfo, userLocation: GeoPoint?) = when {
+        override suspend fun enrich(restaurant: RestaurantCardInfo, origin: ResolvedOrigin?) = when {
             restaurant.name.startsWith("Transfer") -> restaurant.copy(transit = transferCard)
             restaurant.name.startsWith("Direct") -> restaurant.copy(transit = directCard)
             else -> restaurant
@@ -208,6 +220,75 @@ class ChatRepositoryTransitTest {
         assertTrue(message.restaurants.all { it.meetsTransitConstraints == null })
         assertFalse("交通要求" in lastGeminiRequest)
     }
+
+    // ---------- privacy: the home area never reaches Gemini ----------
+
+    private val homeArea = MetroArea("area_maple", "Maple Ridge 附近", "Maple Ridge", CoreGeoPoint(49.2194, -122.5984))
+
+    private fun TestScope.privacyRepository(gps: CoreGeoPoint?): ChatRepositoryImpl {
+        val replyJson = """{"isOffTopic":false,"reply":"試下","restaurants":[
+            {"name":"Metro Noodle","cuisine":"麵","district":"Burnaby","address":"4700 Kingsway, Burnaby, BC"}]}"""
+        val engine = testMockEngine { request ->
+            lastGeminiRequest = (request.body as OutgoingContent.ByteArrayContent).bytes().decodeToString()
+            val envelope = """{"candidates":[{"content":{"parts":[{"text":${JsonPrimitive(replyJson)}}]}}]}"""
+            respond(envelope, headers = headersOf(HttpHeaders.ContentType, "application/json"))
+        }
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val resolver = TransitOriginResolver(
+            FakeLocationProvider(gps),
+            FakeTasteProfileRepository(TasteProfile(homeAreaId = homeArea.id)),
+            FakeMetroAreaDirectory(listOf(homeArea)),
+        )
+        val planner = OfflineSkyTrainPlanner()
+        val verifier = FakeAddressVerifier(mapOf("4700 Kingsway, Burnaby, BC" to GeoMatch(GeoPoint(49.2262, -123.0036), true)))
+        return ChatRepositoryImpl(
+            dao = dao,
+            geminiApi = GeminiApi(createHttpClient(engine), GeminiConfig(apiKey = "k", model = "m", retryDelaysMillis = emptyList())),
+            restaurantEnricher = RestaurantEnricherImpl(verifier, planner, dispatcher),
+            transitPlanner = planner,
+            json = json,
+            clock = TestTime.clock,
+            ioDispatcher = dispatcher,
+            originResolver = resolver,
+        )
+    }
+
+    private fun assertHomeAreaNotInPrompt() {
+        assertTrue(lastGeminiRequest.isNotEmpty(), "Gemini was called")
+        assertFalse("Maple Ridge" in lastGeminiRequest, "area name leaked into the Gemini request")
+        assertFalse("49.2194" in lastGeminiRequest || "-122.5984" in lastGeminiRequest, "area coordinates leaked into the Gemini request")
+    }
+
+    @Test
+    fun noGpsKeepsTheHomeAreaOutOfTheGeminiRequestButCardsStillUseIt() = runTest {
+        val message = privacyRepository(gps = null).sendMessage("附近食咩", TasteProfile()).getOrThrow()
+
+        assertHomeAreaNotInPrompt()
+        assertEquals("Maple Ridge 附近", message.restaurants.single().transit?.originLabel)
+        assertEquals("Maple Ridge 附近", savedCard(message.id, 0).transit?.originLabel, "the saved snapshot carries the label")
+    }
+
+    @Test
+    fun gpsOutsideMetroVancouverIsNotSentAndFallsBackToTheHomeAreaForCards() = runTest {
+        val mountainView = CoreGeoPoint(37.39, -122.08)
+
+        val message = privacyRepository(gps = mountainView).sendMessage("附近食咩", TasteProfile()).getOrThrow()
+
+        assertHomeAreaNotInPrompt()
+        assertFalse("37.39" in lastGeminiRequest, "out-of-bounds GPS must not reach Gemini either")
+        assertEquals("Maple Ridge 附近", message.restaurants.single().transit?.originLabel)
+    }
+
+    @Test
+    fun inBoundsGpsLabelsTheCardAsCurrentLocation() = runTest {
+        val message = privacyRepository(gps = CoreGeoPoint(49.2827, -123.1207)).sendMessage("附近食咩", TasteProfile()).getOrThrow()
+
+        assertHomeAreaNotInPrompt()
+        assertEquals("目前位置", message.restaurants.single().transit?.originLabel)
+    }
+
+    private fun savedCard(messageId: Long, index: Int) =
+        dao.rows.value.first { it.id == messageId }.restaurantsToDomain(json)[index]
 
     private fun savedNames(id: Long) = dao.rows.value.first { it.id == id }.restaurantsToDomain(json).map { it.name }
 

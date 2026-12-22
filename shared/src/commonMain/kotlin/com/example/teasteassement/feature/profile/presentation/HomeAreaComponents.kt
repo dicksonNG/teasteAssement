@@ -64,7 +64,7 @@ internal fun HomeAreaPickerDialog(picker: HomeAreaPickerState, onEvent: (Profile
                 OutlinedTextField(
                     value = picker.query,
                     onValueChange = { onEvent(ProfileUiEvent.HomeAreaQueryChanged(it)) },
-                    placeholder = { Text("搜尋區域，例如 Burnaby") },
+                    placeholder = { Text("搜尋車站、社區或城市，例如 Metrotown") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -98,12 +98,18 @@ internal fun HomeAreaPickerDialog(picker: HomeAreaPickerState, onEvent: (Profile
                                     .clickable { onEvent(ProfileUiEvent.HomeAreaSelected(area.id)) }
                                     .padding(vertical = 12.dp),
                             ) {
-                                Text(
-                                    area.name,
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    fontWeight = if (selected) FontWeight.SemiBold else null,
-                                    modifier = Modifier.weight(1f),
-                                )
+                                Column(Modifier.weight(1f)) {
+                                    Text(
+                                        area.name,
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        fontWeight = if (selected) FontWeight.SemiBold else null,
+                                    )
+                                    Text(
+                                        area.city,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
                                 if (selected) {
                                     androidx.compose.material3.Icon(
                                         AppIcons.Check,
@@ -141,8 +147,8 @@ private fun HomeAreaPickerPreview() {
     AppTheme {
         HomeAreaPickerDialog(
             picker = HomeAreaPickerState(
-                areas = listOf(HomeAreaUi("burnaby", "Burnaby"), HomeAreaUi("richmond", "Richmond")),
-                selectedId = "richmond",
+                areas = listOf(HomeAreaUi("metrotown", "Metrotown", "Burnaby"), HomeAreaUi("richmond-brighouse", "Brighouse", "Richmond")),
+                selectedId = "richmond-brighouse",
             ),
             onEvent = {},
         )

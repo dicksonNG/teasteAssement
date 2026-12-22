@@ -4,7 +4,11 @@ import com.example.teasteassement.feature.chat.domain.model.ChatError
 import com.example.teasteassement.feature.chat.domain.model.ChatMessage
 import com.example.teasteassement.feature.chat.domain.model.MessageAuthor
 import com.example.teasteassement.feature.chat.domain.model.OpeningHoursFormatter
+import com.example.teasteassement.feature.chat.domain.model.HintMode
 import com.example.teasteassement.feature.chat.domain.model.RestaurantCardInfo
+import com.example.teasteassement.feature.chat.domain.model.TransitHint
+import com.example.teasteassement.feature.transit.domain.TransitOriginResolver
+import com.example.teasteassement.feature.transit.domain.model.OriginChoice
 import com.example.teasteassement.feature.chat.domain.model.bookingOption
 import kotlin.math.roundToInt
 import kotlin.time.Clock
@@ -33,7 +37,7 @@ internal fun ChatMessage.toUi(nowMillis: Long = Clock.System.now().toEpochMillis
             bookingUrl = r.bookingOption().url,
             openStatus = r.openStatusUi(nowMillis),
             distanceText = r.distanceText,
-            transit = r.transit?.let { TransitPillUi(it.text, it.stationText?.takeIf { s -> s != it.text }) },
+            transit = r.transit?.let { it.toPillUi() },
             transitConstraintNote = r.transitConstraintNote(),
         )
     },
@@ -63,3 +67,28 @@ internal fun RestaurantCardInfo.ratingLabel(): String? =
 /** Maps failures to warm Cantonese copy for the error banner. */
 internal fun Throwable.toUserMessage(): String =
     (this as? ChatError)?.userMessage ?: "出咗啲意外，請再試一次。"
+
+internal fun TransitHint.toPillUi(): TransitPillUi = TransitPillUi(
+    text = text,
+    stationText = stationText?.takeIf { it != text },
+    mode = when (mode) {
+        HintMode.RIDE -> TransitPillMode.RIDE
+        HintMode.WALK -> TransitPillMode.WALK
+        HintMode.STATION_ONLY -> TransitPillMode.STATION_ONLY
+    },
+    originLabel = originLabel?.takeIf { it.isNotBlank() }?.let(::originCaption),
+)
+
+/** Saved cards store the origin as 「目前位置」 or the home-area name; this is how both are shown. */
+internal const val CURRENT_LOCATION_LABEL = TransitOriginResolver.CURRENT_LOCATION_LABEL
+
+internal fun originCaption(label: String): String =
+    if (label == CURRENT_LOCATION_LABEL) "由目前位置計" else "由屋企（$label）計"
+
+/** Detail chip that matches the card's origin; AUTO for old cards (no label) so it behaves as before. */
+internal fun TransitHint?.initialOriginChoice(): OriginChoice = when {
+    this == null -> OriginChoice.AUTO
+    originLabel.isNullOrBlank() -> OriginChoice.AUTO
+    originLabel == CURRENT_LOCATION_LABEL -> OriginChoice.CURRENT_LOCATION
+    else -> OriginChoice.HOME_AREA
+}

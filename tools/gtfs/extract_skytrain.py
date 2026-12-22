@@ -38,7 +38,14 @@ route_type = {r["route_id"]: r["route_type"] for r in rows(z, "routes.txt")}
 for rid in ROUTES:
     assert route_type.get(rid) == "1", f"route {rid} is not route_type 1"
 
-trip_line = {t["trip_id"]: ROUTES[t["route_id"]] for t in rows(z, "trips.txt") if t["route_id"] in ROUTES}
+trip_line = {}
+trip_dir = {}
+trip_head = {}
+for t in rows(z, "trips.txt"):
+    if t["route_id"] in ROUTES:
+        trip_line[t["trip_id"]] = ROUTES[t["route_id"]]
+        trip_dir[t["trip_id"]] = t["direction_id"]
+        trip_head[t["trip_id"]] = t["trip_headsign"]
 stops = {s["stop_id"]: s for s in rows(z, "stops.txt")}
 
 
@@ -71,8 +78,40 @@ for tid, st in trips.items():
     for (a, _, dep_a), (b, arr_b, dep_b) in zip(seq, seq[1:]):
         if a == b:
             continue
-        key = (line,) + tuple(sorted((a, b)))
+        if line == "EXPO":
+            # Expo segments are oriented "outbound" (away from Waterfront, direction_id 0): from -> to.
+            pair = (a, b) if trip_dir[tid] == "0" else (b, a)
+        else:
+            pair = tuple(sorted((a, b)))
+        key = (line,) + pair
         seg_samples[key].append(dep_b - dep_a)
+
+# Expo branches. The trunk (Waterfront .. Columbia) is shared; King George and Production Way-University
+# branches are told apart by which stations their headsigns visit. A station seen only by one branch is
+# branch-only; a segment touching a branch-only station belongs to that branch, every other segment to both (None).
+branch_stops = {"KING_GEORGE": set(), "PRODUCTION_WAY": set()}
+for tid, st in trips.items():
+    head = trip_head[tid]
+    if trip_line[tid] != "EXPO":
+        continue
+    if "King George" in head:
+        branch_stops["KING_GEORGE"].update(sid for _, sid, _, _ in st)
+    elif "Production Way" in head:
+        branch_stops["PRODUCTION_WAY"].update(sid for _, sid, _, _ in st)
+only = {
+    "KING_GEORGE": branch_stops["KING_GEORGE"] - branch_stops["PRODUCTION_WAY"],
+    "PRODUCTION_WAY": branch_stops["PRODUCTION_WAY"] - branch_stops["KING_GEORGE"],
+}
+
+
+def branch_of(line, a, b):
+    if line != "EXPO":
+        return None
+    for name, ids in only.items():
+        if a in ids or b in ids:
+            return name
+    return None
+
 
 stations = {}
 for sid, lines in station_lines.items():
@@ -89,7 +128,7 @@ for sid, lines in station_lines.items():
 segments = []
 for (line, a, b), samples in seg_samples.items():
     minutes = round(statistics.median(samples) / 60 * 10) / 10
-    segments.append((line, a, b, max(minutes, 0.5)))
+    segments.append((line, a, b, max(minutes, 0.5), branch_of(line, a, b)))
 segments.sort(key=lambda s: (LINE_ORDER.index(s[0]), s[1], s[2]))
 
 cal = list(rows(z, "calendar.txt"))
@@ -103,6 +142,7 @@ with open(OUT, "w", encoding="utf-8") as f:
 // Re-run the tool when TransLink changes the SkyTrain network (see tools/gtfs/README.md).
 package com.example.teasteassement.feature.transit.data.skytrain
 
+import com.example.teasteassement.feature.transit.domain.model.ExpoBranch
 import com.example.teasteassement.feature.transit.domain.model.TransitLine
 
 internal object SkyTrainNetworkData {{
@@ -110,8 +150,17 @@ internal object SkyTrainNetworkData {{
 
     class RawStation(val id: String, val name: String, val latitude: Double, val longitude: Double, val lines: Set<TransitLine>)
 
-    /** Adjacent stations on one line; [minutes] is the median scheduled ride time (departure to departure). */
-    class RawSegment(val line: TransitLine, val fromId: String, val toId: String, val minutes: Double)
+    /**
+     * Adjacent stations on one line; [minutes] is the median scheduled ride time (departure to departure).
+     * Expo segments run from -> to away from Waterfront; [branch] is null for the shared trunk and non-Expo lines.
+     */
+    class RawSegment(
+        val line: TransitLine,
+        val fromId: String,
+        val toId: String,
+        val minutes: Double,
+        val branch: ExpoBranch? = null,
+    )
 
     val stations: List<RawStation> = listOf(
 """)
@@ -120,8 +169,9 @@ internal object SkyTrainNetworkData {{
         ls = ", ".join(f"TransitLine.{l}" for l in LINE_ORDER if l in lines)
         f.write(f'        RawStation("{sid}", "{n}", {lat:.6f}, {lon:.6f}, setOf({ls})),\n')
     f.write("    )\n\n    val segments: List<RawSegment> = listOf(\n")
-    for line, a, b, m in segments:
-        f.write(f'        RawSegment(TransitLine.{line}, "{a}", "{b}", {m}),\n')
+    for line, a, b, m, br in segments:
+        extra = f", ExpoBranch.{br}" if br else ""
+        f.write(f'        RawSegment(TransitLine.{line}, "{a}", "{b}", {m}{extra}),\n')
     f.write("    )\n}\n")
 
 print(f"Wrote {OUT.relative_to(ROOT)} ({feed}); {len(trips)} trips read")
@@ -129,4 +179,7 @@ for line in LINE_ORDER:
     ns = sum(1 for s in stations.values() if line in s[3])
     ng = sum(1 for s in segments if s[0] == line)
     print(f"  {line}: {ns} stations, {ng} segments")
+for br in only:
+    print(f"  Expo {br}: {sum(1 for s in segments if s[4] == br)} branch segments; only-stations: {sorted(stations[i][0] for i in only[br] if i in stations)}")
+print(f"  Expo trunk (both): {sum(1 for s in segments if s[0] == 'EXPO' and s[4] is None)} segments")
 print(f"  total unique stations: {len(stations)}, segments: {len(segments)}")

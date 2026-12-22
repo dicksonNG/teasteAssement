@@ -2,6 +2,7 @@ package com.example.teasteassement.feature.transit
 
 import com.example.teasteassement.feature.transit.data.StaticMetroAreaDirectory
 import com.example.teasteassement.feature.transit.data.skytrain.SkyTrainNetworkData
+import com.example.teasteassement.feature.transit.domain.model.ExpoBranch
 import com.example.teasteassement.feature.transit.domain.model.TransitLine
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -76,5 +77,27 @@ class SkyTrainNetworkDataTest {
     fun areaDirectoryHasUniqueIdsSoThePickerCanKeyByThem() {
         val all = StaticMetroAreaDirectory().all
         assertEquals(all.size, all.map { it.id }.toSet().size, "duplicate area ids")
+    }
+
+    @Test
+    fun expoBranchTagsAreConsistentAndTheTrunkIsUntagged() {
+        val expo = segments.filter { it.line == TransitLine.EXPO }
+        fun branchStations(branch: ExpoBranch) =
+            expo.filter { it.branch == branch }.flatMap { listOf(it.fromId, it.toId) }.toSet()
+        val productionWay = branchStations(ExpoBranch.PRODUCTION_WAY)
+        val kingGeorge = branchStations(ExpoBranch.KING_GEORGE)
+        val columbia = stations.single { it.name == "Columbia" }.id
+
+        assertTrue(productionWay.isNotEmpty() && kingGeorge.isNotEmpty(), "both branches are tagged")
+        assertEquals(setOf(columbia), productionWay intersect kingGeorge, "the branches only meet at Columbia")
+        expo.filter { it.branch == null }.forEach {
+            val branchOnly = (productionWay + kingGeorge) - columbia
+            assertTrue(it.fromId !in branchOnly && it.toId !in branchOnly, "trunk segment ${it.fromId}-${it.toId} touches a branch-only station")
+        }
+        segments.filter { it.line != TransitLine.EXPO }.forEach {
+            assertEquals(null, it.branch, "${it.line} must not carry an Expo branch tag")
+        }
+        val waterfront = stations.single { it.name == "Waterfront" }.id
+        assertTrue(expo.any { it.branch == null && waterfront in listOf(it.fromId, it.toId) }, "Waterfront starts on the trunk")
     }
 }

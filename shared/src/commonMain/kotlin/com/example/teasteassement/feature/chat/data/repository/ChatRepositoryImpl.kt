@@ -11,6 +11,9 @@ import com.example.teasteassement.feature.chat.data.local.ChatMessageEntity
 import com.example.teasteassement.feature.chat.data.local.RestaurantCardJson
 import com.example.teasteassement.feature.chat.data.local.toJson
 import com.example.teasteassement.feature.transit.domain.TransitConstraintRanker
+import com.example.teasteassement.feature.transit.domain.TransitOriginResolver
+import com.example.teasteassement.feature.transit.domain.model.OriginChoice
+import com.example.teasteassement.feature.transit.domain.model.ResolvedOrigin
 import com.example.teasteassement.feature.transit.domain.repository.TransitPlanner
 import kotlinx.serialization.builtins.ListSerializer
 import com.example.teasteassement.feature.chat.data.local.restaurantsToDomain
@@ -33,7 +36,6 @@ import com.example.teasteassement.feature.chat.domain.model.MessageAuthor
 import com.example.teasteassement.feature.chat.domain.model.RestaurantCardInfo
 import com.example.teasteassement.feature.chat.domain.repository.ChatRepository
 import com.example.teasteassement.feature.chat.domain.model.GeoPoint
-import com.example.teasteassement.feature.chat.domain.repository.LocationProvider
 import com.example.teasteassement.feature.chat.domain.repository.RestaurantEnricher
 import com.example.teasteassement.feature.profile.domain.model.TasteProfile
 import io.ktor.client.plugins.HttpRequestTimeoutException
@@ -61,7 +63,8 @@ class ChatRepositoryImpl(
     private val json: Json,
     private val clock: Clock,
     private val ioDispatcher: CoroutineDispatcher,
-    private val locationProvider: LocationProvider? = null,
+    /** Prompt location (GPS only) and card origin (GPS, else home area). Null = no location features. */
+    private val originResolver: TransitOriginResolver? = null,
     /** Non-null only in debug builds: sample replies when Gemini is busy/unreachable. */
     private val mockReplies: MockAssistantReplies? = null,
 ) : ChatRepository {
@@ -86,17 +89,20 @@ class ChatRepositoryImpl(
 
             suspendRunCatching {
                 val history = dao.getRecent(CONTEXT_WINDOW)
-                val userLocation = currentLocationOrNull()
+                // Only in-bounds GPS may reach Gemini; the home area never does.
+                val userLocation = promptLocationOrNull()
                 val reply = fetchReply(text, history, profile, userLocation, group, transitConstraints)
                 if (reply.isOffTopic) {
                     // Keep off-topic turns out of the chat and out of future AI context.
                     history.lastOrNull { it.author == MessageAuthor.USER.name }?.let { dao.deleteById(it.id) }
                     throw ChatError.OffTopic(reply.reply, isLocal = false)
                 }
+                // Cards measure from GPS, else the home area; distance and transit share this one origin.
+                val origin = cardOriginOrNull()
                 // Verify every suggestion in parallel before persisting (never throws).
                 val enriched = coroutineScope {
                     reply.restaurants
-                        .map { suggestion -> async { restaurantEnricher.enrich(suggestion.toDomain(), userLocation) } }
+                        .map { suggestion -> async { restaurantEnricher.enrich(suggestion.toDomain(), origin) } }
                         .awaitAll()
                 }
                 val restaurants = applyTransitConstraints(enriched, transitConstraints)
@@ -169,8 +175,12 @@ class ChatRepositoryImpl(
     override suspend fun clearHistory() = withContext(ioDispatcher) { dao.clearAll() }
 
     /** Location is a nice-to-have: never wait long for it, never fail because of it. */
-    private suspend fun currentLocationOrNull(): GeoPoint? = withTimeoutOrNull(LOCATION_TIMEOUT_MILLIS) {
-        suspendRunCatching { locationProvider?.getCurrentLocation() }.getOrNull()
+    private suspend fun promptLocationOrNull(): GeoPoint? = withTimeoutOrNull(LOCATION_TIMEOUT_MILLIS) {
+        suspendRunCatching { originResolver?.promptLocation() }.getOrNull()
+    }
+
+    private suspend fun cardOriginOrNull(): ResolvedOrigin? = withTimeoutOrNull(LOCATION_TIMEOUT_MILLIS) {
+        suspendRunCatching { originResolver?.resolve(OriginChoice.AUTO) }.getOrNull()
     }
 
     private fun buildRequest(

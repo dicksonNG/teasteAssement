@@ -5,6 +5,7 @@ import com.example.teasteassement.feature.chat.data.local.ChatMessageEntity
 import com.example.teasteassement.feature.chat.data.local.toDomain
 import com.example.teasteassement.feature.chat.data.local.toEntity
 import com.example.teasteassement.feature.chat.domain.model.ChatMessage
+import com.example.teasteassement.feature.chat.domain.model.HintMode
 import com.example.teasteassement.feature.chat.domain.model.MessageAuthor
 import com.example.teasteassement.feature.chat.domain.model.RestaurantCardInfo
 import com.example.teasteassement.feature.chat.domain.model.TransitHint
@@ -67,5 +68,36 @@ class RestaurantCardJsonCompatTest {
 
         assertEquals(listOf(TransitLine.EXPO), hint.lines)
         assertEquals(EstimateSource.OFFLINE_SKYTRAIN, hint.source)
+    }
+
+    @Test
+    fun oldTransitHintWithoutModeOrOriginLabelDecodesAsRideWithNoLabel() {
+        // M1 rows have no `mode` / `originLabel`; M1.1 must keep reading them (no Room migration).
+        val row = ChatMessageEntity(
+            id = 1, author = "ASSISTANT", text = "x", timestampMillis = 0,
+            restaurantsJson = """[{"name":"A","cuisine":"c","district":"d",
+                "transit":{"text":"SkyTrain 約 20 分鐘","totalMinutes":20,"lines":["EXPO"],"source":"OFFLINE_SKYTRAIN"}}]""",
+        )
+
+        val hint = row.toDomain(AppJson).restaurants.single().transit!!
+
+        assertEquals(HintMode.RIDE, hint.mode)
+        assertNull(hint.originLabel)
+    }
+
+    @Test
+    fun modeAndOriginLabelRoundTrip() {
+        HintMode.entries.forEach { mode ->
+            val card = RestaurantCardInfo(
+                name = "Demo", cuisine = "c", district = "d",
+                transit = TransitHint(
+                    text = "t", stationText = null, totalMinutes = 8, transfers = 0, lines = emptyList(),
+                    source = EstimateSource.OFFLINE_SKYTRAIN, mode = mode, originLabel = "Metrotown 站",
+                ),
+            )
+            val message = ChatMessage(1, MessageAuthor.ASSISTANT, "hi", listOf(card), 0)
+
+            assertEquals(message, message.toEntity(AppJson).toDomain(AppJson), "mode $mode")
+        }
     }
 }

@@ -110,8 +110,12 @@ class ProfileViewModel(
                 HomeAreaPickerState(
                     query = query,
                     areas = areas.all
-                        .filter { query.isBlank() || it.name.contains(query.trim(), ignoreCase = true) }
-                        .map { HomeAreaUi(it.id, it.name) },
+                        .filter {
+                            query.isBlank() ||
+                                it.name.contains(query.trim(), ignoreCase = true) ||
+                                it.city.contains(query.trim(), ignoreCase = true)
+                        }
+                        .map { HomeAreaUi(it.id, it.name, it.city) },
                     selectedId = profile.homeAreaId,
                     isLocating = local.isLocatingArea,
                 )

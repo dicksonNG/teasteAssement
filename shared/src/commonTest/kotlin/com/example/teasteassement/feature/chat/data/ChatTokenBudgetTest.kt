@@ -1,5 +1,7 @@
 package com.example.teasteassement.feature.chat.data
 
+import com.example.teasteassement.feature.transit.domain.model.OriginKind
+import com.example.teasteassement.feature.transit.domain.model.ResolvedOrigin
 import com.example.teasteassement.core.network.AppJson
 import com.example.teasteassement.core.network.createHttpClient
 import com.example.teasteassement.fakes.FakeChatMessageDao
@@ -43,7 +45,7 @@ class ChatTokenBudgetTest {
     private var lastRequestBody: JsonObject? = null
 
     private val noOpEnricher = object : RestaurantEnricher {
-        override suspend fun enrich(restaurant: RestaurantCardInfo, userLocation: GeoPoint?) = restaurant
+        override suspend fun enrich(restaurant: RestaurantCardInfo, origin: ResolvedOrigin?) = restaurant
     }
 
     private fun TestScope.repository(replyJson: String): ChatRepositoryImpl {

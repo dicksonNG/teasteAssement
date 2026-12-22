@@ -4,8 +4,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.teasteassement.core.location.GeoPoint
 import com.example.teasteassement.feature.booking.domain.model.CalendarError
-import com.example.teasteassement.feature.booking.domain.model.DepartureOrigin
+import com.example.teasteassement.feature.transit.domain.model.OriginChoice
+import com.example.teasteassement.feature.booking.domain.model.DeparturePlan
 import com.example.teasteassement.feature.booking.domain.model.PlannedVisit
+import com.example.teasteassement.feature.transit.domain.TransitTextFormatter
+import com.example.teasteassement.feature.transit.domain.model.TransitOption
 import com.example.teasteassement.feature.booking.domain.usecase.AddVisitToCalendarUseCase
 import com.example.teasteassement.feature.booking.domain.usecase.PlanDepartureUseCase
 import com.example.teasteassement.feature.chat.domain.model.RestaurantCardInfo
@@ -63,7 +66,7 @@ class PlanVisitViewModel(
     private val restaurant = MutableStateFlow<RestaurantCardInfo?>(null)
 
     /** null = the user hasn't picked yet: home area if one is set, otherwise current location. */
-    private var originChoice: DepartureOrigin? = null
+    private var originChoice: OriginChoice? = null
     private var hasHomeArea = false
 
     init {
@@ -97,7 +100,7 @@ class PlanVisitViewModel(
                     if (!key.isOpen) return@collectLatest
                     val plan = planDeparture(buildVisit(), key.origin)
                     _uiState.update {
-                        it.copy(preview = plan?.let { p -> DeparturePreview.Ready(p.text) } ?: DeparturePreview.Unavailable)
+                        it.copy(preview = plan?.toPreview() ?: DeparturePreview.Unavailable)
                     }
                 }
         }
@@ -122,7 +125,7 @@ class PlanVisitViewModel(
                 it.copy(partySize = event.partySize.coerceIn(PlanVisitUiState.MIN_PARTY, PlanVisitUiState.MAX_PARTY))
             }
             is PlanVisitUiEvent.OriginSelected -> {
-                if (event.origin == DepartureOrigin.HOME_AREA && !hasHomeArea) return
+                if (event.origin == OriginChoice.HOME_AREA && !hasHomeArea) return
                 originChoice = event.origin
                 _uiState.update { it.copy(origin = effectiveOrigin()) }
             }
@@ -161,9 +164,9 @@ class PlanVisitViewModel(
         return "已加入日曆，建議 ${time.hour}:${time.minute.toString().padStart(2, '0')} 出門"
     }
 
-    private fun effectiveOrigin(): DepartureOrigin {
-        val choice = originChoice ?: if (hasHomeArea) DepartureOrigin.HOME_AREA else DepartureOrigin.CURRENT_LOCATION
-        return if (choice == DepartureOrigin.HOME_AREA && !hasHomeArea) DepartureOrigin.CURRENT_LOCATION else choice
+    private fun effectiveOrigin(): OriginChoice {
+        val choice = originChoice ?: if (hasHomeArea) OriginChoice.HOME_AREA else OriginChoice.CURRENT_LOCATION
+        return if (choice == OriginChoice.HOME_AREA && !hasHomeArea) OriginChoice.CURRENT_LOCATION else choice
     }
 
     private fun buildVisit(): PlannedVisit {
@@ -179,13 +182,28 @@ class PlanVisitViewModel(
         )
     }
 
-    /** Defaults to about two hours from now, rounded up to the next half hour. */
+    private fun DeparturePlan.toPreview(): DeparturePreview {
+        val walk = option as? TransitOption.WalkOnly
+        return DeparturePreview.Ready(text = text, walkText = walk?.let { TransitTextFormatter.walkText(it) })
+    }
+
+    /**
+     * Dinner-time default: before 17:30 -> 19:00 today; otherwise now + 1 h rounded up to the half
+     * hour; if that lands after 22:00 -> 19:00 tomorrow.
+     */
     private fun defaultState(): PlanVisitUiState {
-        val start = (clock.now() + 2.hours).toLocalDateTime(timeZone)
-        val totalMinutes = start.hour * 60 + start.minute
-        val rounded = (totalMinutes + 29) / 30 * 30
-        val date: LocalDate = if (rounded >= 24 * 60) start.date.plus(1, DateTimeUnit.DAY) else start.date
-        val minuteOfDay = rounded % (24 * 60)
+        val now = clock.now().toLocalDateTime(timeZone)
+        val nowMinutes = now.hour * 60 + now.minute
+        val (date: LocalDate, minuteOfDay) = if (nowMinutes < DINNER_CUTOFF_MINUTES) {
+            now.date to DINNER_MINUTES
+        } else {
+            val later = (clock.now() + 1.hours).toLocalDateTime(timeZone)
+            val rounded = (later.hour * 60 + later.minute + 29) / 30 * 30
+            val roundedDate = if (rounded >= 24 * 60) later.date.plus(1, DateTimeUnit.DAY) else later.date
+            val minutes = rounded % (24 * 60)
+            val afterLast = roundedDate > now.date || minutes > LAST_DEFAULT_MINUTES
+            if (afterLast) now.date.plus(1, DateTimeUnit.DAY) to DINNER_MINUTES else roundedDate to minutes
+        }
         return PlanVisitUiState(date = date, hour = minuteOfDay / 60, minute = minuteOfDay % 60)
     }
 
@@ -193,9 +211,12 @@ class PlanVisitViewModel(
         viewModelScope.launch { _effects.send(effect) }
     }
 
-    private data class PreviewKey(val isOpen: Boolean, val date: LocalDate, val hour: Int, val minute: Int, val origin: DepartureOrigin)
+    private data class PreviewKey(val isOpen: Boolean, val date: LocalDate, val hour: Int, val minute: Int, val origin: OriginChoice)
 
     private companion object {
         const val PREVIEW_DEBOUNCE_MS = 300L
+        const val DINNER_MINUTES = 19 * 60
+        const val DINNER_CUTOFF_MINUTES = 17 * 60 + 30
+        const val LAST_DEFAULT_MINUTES = 22 * 60
     }
 }

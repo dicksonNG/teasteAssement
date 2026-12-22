@@ -23,7 +23,13 @@ Download TransLink's static GTFS (`google_transit.zip`) from the TransLink devel
 - SkyTrain = `route_type 1`: Expo `30053`, Millennium `30052`, Canada `13686`.
 - Platforms are merged into stations through `parent_station` (stop name grouping is not needed in this feed).
 - Segment minutes = median over all trips of departure(A) to departure(B) for adjacent stations.
-- Prints station and segment counts per line.
+- Expo branches: trips are classified by headsign ("King George" vs "Production Way"); a station visited by only one
+  branch is branch-only, and every segment touching one is tagged `ExpoBranch.KING_GEORGE` / `PRODUCTION_WAY`.
+  The shared trunk (Waterfront to Columbia) has no tag = both branches. The planner treats branches as separate
+  tracks: riding through on the right train is not a transfer, changing branch at Columbia is.
+- Expo segments are oriented outbound (away from Waterfront, `direction_id` 0), so `fromId -> toId` is the direction
+  the planner uses for "往 Production Way-University" / "往 Waterfront" copy. Other lines use sorted ids.
+- Prints station and segment counts per line plus the Expo branch breakdown.
 
 ## When to re-run
 

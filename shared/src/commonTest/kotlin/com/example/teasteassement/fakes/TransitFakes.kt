@@ -8,6 +8,7 @@ import com.example.teasteassement.feature.transit.domain.model.MetroArea
 import com.example.teasteassement.feature.transit.domain.model.StationProximity
 import com.example.teasteassement.feature.transit.domain.model.TransitEstimate
 import com.example.teasteassement.feature.transit.domain.model.TransitLine
+import com.example.teasteassement.feature.transit.domain.model.TransitOption
 import com.example.teasteassement.feature.transit.domain.model.TransitStation
 import com.example.teasteassement.feature.transit.domain.repository.MetroAreaDirectory
 import com.example.teasteassement.feature.transit.domain.repository.TransitPlanner
@@ -58,15 +59,18 @@ class FakeTransitPlanner(
     val origins = mutableListOf<GeoPoint>()
     val destinations = mutableListOf<GeoPoint>()
     val arriveBys = mutableListOf<Instant?>()
+    /** When set, wins over [result]: lets a test force WalkOnly / a specific Unavailable reason. */
+    var option: TransitOption? = null
     var onCall: suspend () -> Unit = {}
 
-    override suspend fun estimate(origin: GeoPoint, destination: GeoPoint, arriveBy: Instant?): TransitEstimate? {
+    override suspend fun plan(origin: GeoPoint, destination: GeoPoint, arriveBy: Instant?): TransitOption {
         calls++
         origins += origin
         destinations += destination
         arriveBys += arriveBy
         onCall()
-        return result
+        option?.let { return it }
+        return result?.let { TransitOption.Ride(it) } ?: TransitOption.Unavailable(TransitOption.Unavailable.Reason.NO_ROUTE)
     }
 
     override fun nearestStation(point: GeoPoint): StationProximity? = nearest

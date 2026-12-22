@@ -142,7 +142,7 @@ class ProfileSharingViewModelTest {
 /** Sharing tests don't touch the home area: these stand-ins just satisfy the constructor. */
 private object NoAreas : com.example.teasteassement.feature.transit.domain.repository.MetroAreaDirectory {
     private val area = com.example.teasteassement.feature.transit.domain.model.MetroArea(
-        "test", "Test", com.example.teasteassement.core.location.GeoPoint(49.0, -123.0),
+        "test", "Test", "Test City", com.example.teasteassement.core.location.GeoPoint(49.0, -123.0),
     )
     override val all = listOf(area)
     override fun byId(id: String) = all.firstOrNull { it.id == id }

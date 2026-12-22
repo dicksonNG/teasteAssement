@@ -1,6 +1,7 @@
 package com.example.teasteassement.feature.chat.presentation.detail
 
 import androidx.compose.runtime.Immutable
+import com.example.teasteassement.feature.transit.domain.model.OriginChoice
 
 @Immutable
 sealed interface RestaurantDetailUiState {
@@ -11,6 +12,15 @@ sealed interface RestaurantDetailUiState {
         val isHoursExpanded: Boolean = false,
         /** Places data (hours, reviews, photos) is being fetched: show an inline loading state. */
         val isPlaceLoading: Boolean = false,
+        /** Selected 「出行」 chip. AUTO only until the first result tells which origin was used. */
+        val originChoice: OriginChoice = OriginChoice.AUTO,
+        /** 「屋企」 is disabled (with 「去設定」) while false. */
+        val isHomeAreaSet: Boolean = false,
+        /** Offline and near-instant, but still shown as a loading row so the section never jumps. */
+        val transitLoading: Boolean = false,
+        val transit: TransitDetailUi? = null,
+        /** The alerts button is hidden while there is no URL to open. */
+        val showAlertsButton: Boolean = false,
     ) : RestaurantDetailUiState
 }
 
@@ -40,20 +50,32 @@ data class RestaurantDetailUi(
     val openStatus: com.example.teasteassement.feature.chat.presentation.OpenStatusUi? = null,
     val distanceText: String? = null,
     val weeklyHours: List<String> = emptyList(),
-    val transit: TransitDetailUi? = null,
 ) {
     val hasCoordinates: Boolean get() = latitude != null && longitude != null
 }
 
+/** Live transit result for the selected origin. [originText] e.g. 「由屋企（Coquitlam Central）計」. */
 @Immutable
-data class TransitDetailUi(
-    /** e.g. "SkyTrain 約 25 分鐘，唔使轉車". */
-    val estimateText: String,
-    /** e.g. "近 Metrotown 站 · 行 6 分鐘". */
-    val stationText: String?,
-    /** The alerts button is hidden while there is no URL to open. */
-    val showAlertsButton: Boolean,
-)
+sealed interface TransitDetailUi {
+    val originText: String?
+
+    data class Ride(
+        /** e.g. "SkyTrain 約 25 分鐘，唔使轉車". */
+        val estimateText: String,
+        /** e.g. "近 Metrotown 站 · 行 6 分鐘". */
+        val stationText: String?,
+        override val originText: String?,
+    ) : TransitDetailUi
+
+    data class Walk(
+        /** e.g. "行路約 8 分鐘，唔使搭車". */
+        val walkText: String,
+        override val originText: String?,
+    ) : TransitDetailUi
+
+    /** No SkyTrain nearby, or no usable origin ([originText] null). */
+    data class Unavailable(val message: String, override val originText: String?) : TransitDetailUi
+}
 
 @Immutable
 data class BookingUi(
@@ -82,6 +104,9 @@ sealed interface RestaurantDetailUiEvent {
     data object CallToBookClicked : RestaurantDetailUiEvent
     data object OpeningHoursToggled : RestaurantDetailUiEvent
     data object TransitAlertsClicked : RestaurantDetailUiEvent
+    data class TransitOriginSelected(val choice: OriginChoice) : RestaurantDetailUiEvent
+    /** 「去設定」 next to the disabled 「屋企」 chip. */
+    data object SetHomeAreaClicked : RestaurantDetailUiEvent
 }
 
 sealed interface RestaurantDetailUiEffect {
@@ -90,4 +115,5 @@ sealed interface RestaurantDetailUiEffect {
     data class StartNavigation(val name: String, val latitude: Double, val longitude: Double) : RestaurantDetailUiEffect
     data class OpenUrl(val url: String) : RestaurantDetailUiEffect
     data class DialPhone(val phoneNumber: String) : RestaurantDetailUiEffect
+    data object OpenProfile : RestaurantDetailUiEffect
 }

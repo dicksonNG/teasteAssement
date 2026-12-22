@@ -8,6 +8,16 @@ enum class TransitLine(val displayName: String) {
     CANADA("Canada Line"),
 }
 
+/** The two Expo Line branches beyond Columbia; the Waterfront-Columbia trunk belongs to both. */
+enum class ExpoBranch { KING_GEORGE, PRODUCTION_WAY }
+
+/** Which way the Expo train is heading, for copy like 「往 Production Way–University」. */
+enum class ExpoDirection(val terminus: String) {
+    WATERFRONT("Waterfront"),
+    KING_GEORGE("King George"),
+    PRODUCTION_WAY("Production Way–University"),
+}
+
 data class TransitStation(
     val id: String,
     val name: String,
@@ -30,6 +40,8 @@ data class TransitEstimate(
     /** LIVE routing only. */
     val summary: String?,
     val source: EstimateSource,
+    /** Direction of the first Expo leg; null when the trip has no Expo leg or the source cannot tell. */
+    val expoDirection: ExpoDirection? = null,
 )
 
 data class StationProximity(val station: TransitStation, val walkMinutes: Int)
@@ -41,3 +53,19 @@ data class TransitConstraints(
 ) {
     val isEmpty: Boolean get() = !nearSkyTrain && !noTransfer && maxMinutes == null
 }
+
+/** Outcome of planning a trip. Never an exception: callers always get one of these. */
+sealed interface TransitOption {
+    data class Ride(val estimate: TransitEstimate) : TransitOption
+    data class WalkOnly(val walkMinutes: Int, val distanceMeters: Int) : TransitOption
+    data class Unavailable(val reason: Reason) : TransitOption {
+        enum class Reason { NO_STATION_NEAR_ORIGIN, NO_STATION_NEAR_DESTINATION, NO_ROUTE }
+    }
+}
+
+enum class OriginKind { CURRENT_LOCATION, HOME_AREA }
+
+enum class OriginChoice { AUTO, CURRENT_LOCATION, HOME_AREA }
+
+/** [label] is "目前位置" or the home area name. */
+data class ResolvedOrigin(val point: GeoPoint, val kind: OriginKind, val label: String)

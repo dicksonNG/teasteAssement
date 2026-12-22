@@ -6,7 +6,8 @@ import com.example.teasteassement.fakes.TestTime.millis
 import com.example.teasteassement.fakes.TransitTestData
 import com.example.teasteassement.feature.booking.domain.model.CalendarEventDetails
 import com.example.teasteassement.feature.booking.domain.model.DeparturePlan
-import com.example.teasteassement.feature.booking.domain.model.DepartureOrigin
+import com.example.teasteassement.feature.transit.domain.model.OriginKind
+import com.example.teasteassement.feature.transit.domain.model.TransitOption
 import com.example.teasteassement.feature.booking.domain.model.PlannedVisit
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -26,8 +27,8 @@ class CalendarEventDetailsForVisitTest {
     private fun plan(leaveAt: Long, text: String = "17:15 出門搭 Expo Line（約 35 分鐘）") = DeparturePlan(
         leaveAtEpochMillis = leaveAt,
         text = text,
-        estimate = TransitTestData.estimate(),
-        origin = DepartureOrigin.HOME_AREA,
+        option = TransitOption.Ride(TransitTestData.estimate()),
+        origin = OriginKind.HOME_AREA,
         originLabel = "屋企",
     )
 

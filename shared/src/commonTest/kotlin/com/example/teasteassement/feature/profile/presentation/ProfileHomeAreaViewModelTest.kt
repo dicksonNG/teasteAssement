@@ -31,6 +31,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /**
  * Teaching note: the home area is privacy-sensitive, so the profile only ever stores a coarse area ID.
@@ -127,5 +128,43 @@ class ProfileHomeAreaViewModelTest {
 
         assertNull(profiles.profile.value.homeAreaId)
         assertNull(viewModel.uiState.value.homeAreaName)
+    }
+
+    private fun ProfileViewModel.search(text: String): List<HomeAreaUi> {
+        onEvent(ProfileUiEvent.HomeAreaClicked)
+        onEvent(ProfileUiEvent.HomeAreaQueryChanged(text))
+        return assertNotNull(uiState.value.homeAreaPicker).areas
+    }
+
+    @Test
+    fun searchingByCityReturnsThatCitysAreas() = runTest {
+        val results = createViewModel().search("Burnaby")
+
+        assertTrue(results.isNotEmpty())
+        assertTrue(results.all { it.city == "Burnaby" || it.name.contains("Burnaby", ignoreCase = true) }, "$results")
+        assertTrue(results.any { it.id == metrotownArea }, "Metrotown is in Burnaby")
+        assertTrue(results.none { it.name.startsWith("Waterfront") }, "Waterfront is in Vancouver")
+    }
+
+    @Test
+    fun searchIsCaseInsensitiveAndTrimsSpaces() = runTest {
+        val viewModel = createViewModel()
+        val expected = viewModel.search("Burnaby")
+
+        assertEquals(expected, viewModel.search("burnaby"))
+        assertEquals(expected, viewModel.search("BURNABY"))
+        assertEquals(expected, viewModel.search("  Burnaby "))
+    }
+
+    @Test
+    fun searchStillMatchesTheStationName() = runTest {
+        val results = createViewModel().search("metrotown")
+
+        assertTrue(results.any { it.id == metrotownArea })
+    }
+
+    @Test
+    fun blankSearchListsEveryArea() = runTest {
+        assertEquals(areas.all.size, createViewModel().search("").size)
     }
 }

@@ -23,3 +23,6 @@ local.properties.example
 
 # Raw TransLink GTFS feed (large, licence-bound); only the extracted Kotlin data is committed
 tools/gtfs/input/
+
+# Working plans for agents (kept local, not committed)
+docs/plans/

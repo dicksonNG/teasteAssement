@@ -85,6 +85,8 @@ object AppIcons {
     val Map: ImageVector get() = Icons.Rounded.Map
     val Directions: ImageVector get() = Icons.Rounded.Directions
     val Walk: ImageVector get() = Icons.AutoMirrored.Rounded.DirectionsWalk
+    /** Alias of [Walk] used by transit walk pills. */
+    val DirectionsWalk: ImageVector get() = Walk
     val Car: ImageVector get() = Icons.Rounded.DirectionsCar
     val Train: ImageVector get() = Icons.Rounded.Train
     val DirectionsTransit: ImageVector get() = Icons.Rounded.DirectionsTransit

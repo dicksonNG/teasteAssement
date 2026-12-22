@@ -2,7 +2,7 @@ package com.example.teasteassement.feature.chat.data.enrichment
 
 import com.example.teasteassement.core.common.AppLog
 import com.example.teasteassement.core.common.suspendRunCatching
-import com.example.teasteassement.feature.chat.data.geocoding.MetroVancouverBounds
+import com.example.teasteassement.core.location.MetroVancouverBounds
 import com.example.teasteassement.feature.chat.data.remote.places.GooglePlacesApi
 import com.example.teasteassement.feature.chat.data.remote.places.OpeningHoursDto
 import com.example.teasteassement.feature.chat.data.remote.places.PlaceDto

@@ -94,7 +94,12 @@ data class TransitHint(
     val transfers: Int,
     val lines: List<TransitLine>,
     val source: EstimateSource,
+    val mode: HintMode = HintMode.RIDE,
+    /** "目前位置" or the home area name; null on old saved cards (no label shown). */
+    val originLabel: String? = null,
 )
+
+enum class HintMode { RIDE, WALK, STATION_ONLY }
 
 /**
  * A geocoder hit. [isStreetLevel] is false when only a city / area matched

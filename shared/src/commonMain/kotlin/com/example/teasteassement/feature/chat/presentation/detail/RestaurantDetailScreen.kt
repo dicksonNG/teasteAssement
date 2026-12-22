@@ -26,6 +26,11 @@ import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ExperimentalMaterial3Api
+import com.example.teasteassement.feature.transit.domain.model.OriginChoice
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -108,6 +113,7 @@ fun RestaurantDetailRoute(
                 mapNavigator.navigateTo(effect.name, effect.latitude, effect.longitude)
             is RestaurantDetailUiEffect.OpenUrl -> externalLauncher.openUrl(effect.url)
             is RestaurantDetailUiEffect.DialPhone -> externalLauncher.dialPhone(effect.phoneNumber)
+            RestaurantDetailUiEffect.OpenProfile -> { onOpenProfile(); true }
         }
         if (!opened) snackbarHostState.showSnackbar("搵唔到可以打開嘅 App")
     }
@@ -169,6 +175,7 @@ fun RestaurantDetailScreen(
                     modifier = Modifier.align(Alignment.Center).padding(32.dp),
                 )
                 is RestaurantDetailUiState.Content -> DetailContent(
+                    state = state,
                     restaurant = state.restaurant,
                     isHoursExpanded = state.isHoursExpanded,
                     isPlaceLoading = state.isPlaceLoading,
@@ -200,6 +207,7 @@ fun RestaurantDetailScreen(
 
 @Composable
 private fun DetailContent(
+    state: RestaurantDetailUiState.Content,
     restaurant: RestaurantDetailUi,
     isHoursExpanded: Boolean,
     isPlaceLoading: Boolean,
@@ -216,7 +224,7 @@ private fun DetailContent(
     ) {
         item(key = "map") { MapSection(restaurant) }
         item(key = "header") { HeaderSection(restaurant, isPlaceLoading, onEvent) }
-        item(key = "transit") { TransitSection(restaurant.transit, onEvent, onPlanVisit) }
+        item(key = "transit") { TransitSection(state, onEvent, onPlanVisit) }
         if (restaurant.weeklyHours.isNotEmpty()) {
             item(key = "hours") { OpeningHoursSection(restaurant, isHoursExpanded, onEvent) }
         }
@@ -320,32 +328,68 @@ private fun HeaderSection(restaurant: RestaurantDetailUi, isPlaceLoading: Boolea
     }
 }
 
-/** Offline SkyTrain estimate, TransLink hint / alerts / attribution, and the calendar sheet button. */
+/** Origin chips, offline transit result for the chosen origin, TransLink hint / alerts, and the calendar sheet button. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TransitSection(
-    transit: TransitDetailUi?,
+    state: RestaurantDetailUiState.Content,
     onEvent: (RestaurantDetailUiEvent) -> Unit,
     onPlanVisit: () -> Unit,
 ) {
+    val transit = state.transit
     Section("出行") {
         ElevatedCard(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (transit != null) {
-                    IconText(AppIcons.Train, transit.estimateText, style = MaterialTheme.typography.titleSmall)
-                    transit.stationText?.let {
-                        IconText(AppIcons.DirectionsTransit, it, style = MaterialTheme.typography.bodyMedium)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    FilterChip(
+                        selected = state.originChoice == OriginChoice.CURRENT_LOCATION,
+                        onClick = { onEvent(RestaurantDetailUiEvent.TransitOriginSelected(OriginChoice.CURRENT_LOCATION)) },
+                        label = { Text("目前位置") },
+                    )
+                    FilterChip(
+                        selected = state.originChoice == OriginChoice.HOME_AREA,
+                        onClick = { onEvent(RestaurantDetailUiEvent.TransitOriginSelected(OriginChoice.HOME_AREA)) },
+                        enabled = state.isHomeAreaSet,
+                        label = { Text("屋企") },
+                    )
+                    if (!state.isHomeAreaSet) {
+                        TextButton(onClick = { onEvent(RestaurantDetailUiEvent.SetHomeAreaClicked) }) { Text("去設定") }
                     }
+                }
+                if (state.transitLoading && transit == null) {
+                    Text("計緊出行時間…", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                when (transit) {
+                    is TransitDetailUi.Ride -> {
+                        IconText(AppIcons.Train, transit.estimateText, style = MaterialTheme.typography.titleSmall)
+                        transit.stationText?.let {
+                            IconText(AppIcons.DirectionsTransit, it, style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                    is TransitDetailUi.Walk ->
+                        IconText(AppIcons.DirectionsWalk, transit.walkText, style = MaterialTheme.typography.titleSmall)
+                    is TransitDetailUi.Unavailable ->
+                        IconText(AppIcons.Info, transit.message, style = MaterialTheme.typography.bodyMedium)
+                    null -> Unit
+                }
+                transit?.originText?.let {
+                    Text(it, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                if (transit is TransitDetailUi.Walk) {
+                    // Walking doesn't depend on TransLink, so no service hint or alerts button.
                     Text(
-                        "SkyTrain 估算",
-                        style = MaterialTheme.typography.labelMedium,
+                        "按步行速度估算，實際時間可能有出入",
+                        style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                }
+                if (transit is TransitDetailUi.Ride) {
                     Text(
                         "出發前請 check TransLink 最新情況",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    if (transit.showAlertsButton) {
+                    if (state.showAlertsButton) {
                         OutlinedButton(
                             onClick = { onEvent(RestaurantDetailUiEvent.TransitAlertsClicked) },
                             modifier = Modifier.fillMaxWidth(),
@@ -357,7 +401,7 @@ private fun TransitSection(
                 FilledTonalButton(onClick = onPlanVisit, modifier = Modifier.fillMaxWidth()) {
                     ButtonIconLabel(AppIcons.CalendarAddOn, "加入日曆／計出門時間")
                 }
-                if (transit != null) {
+                if (transit is TransitDetailUi.Ride) {
                     Text(
                         TransitLinks.ATTRIBUTION,
                         style = MaterialTheme.typography.labelSmall,
@@ -546,48 +590,87 @@ private fun Section(title: String?, content: @Composable () -> Unit) {
     }
 }
 
-@Preview
+private fun sampleRestaurant() = RestaurantDetailUi(
+    name = "Sample Ramen House",
+    cuisine = "拉麵",
+    district = "Coquitlam",
+    address = "123 Sample St, Coquitlam, BC",
+    isAddressVerified = true,
+    latitude = null,
+    longitude = null,
+    priceRange = "$18–$28 CAD",
+    googlePriceLabel = "$$",
+    ratingLabel = "4.4",
+    ratingSource = "AI 估計",
+    signatureDishes = listOf("豚骨拉麵", "炸雞", "溏心蛋"),
+    reviewSummary = "湯底濃郁、份量足，凍天食一流。",
+    reason = "你今日好攰，熱辣辣湯麵最暖胃，又唔會太貴。",
+    photoUrls = emptyList(),
+    reviews = listOf(ReviewUi("Alex", 5, "Great broth!", "1 個月前")),
+    mapsLocation = "123 Sample St, Coquitlam, BC",
+    hasGoogleData = false,
+    booking = BookingUi(
+        primaryLabel = "前往官網訂座",
+        hint = "會喺瀏覽器打開餐廳官網。",
+        phoneDisplay = "(604) 555-0123",
+    ),
+)
+
 @Composable
-private fun RestaurantDetailPreview() {
+private fun DetailPreview(content: RestaurantDetailUiState.Content) {
     AppTheme {
         RestaurantDetailScreen(
-            state = RestaurantDetailUiState.Content(
-                RestaurantDetailUi(
-                    name = "Sample Ramen House",
-                    cuisine = "拉麵",
-                    district = "Coquitlam",
-                    address = "123 Sample St, Coquitlam, BC",
-                    isAddressVerified = true,
-                    latitude = null,
-                    longitude = null,
-                    priceRange = "$18–$28 CAD",
-                    googlePriceLabel = "$$",
-                    ratingLabel = "4.4",
-                    ratingSource = "AI 估計",
-                    signatureDishes = listOf("豚骨拉麵", "炸雞", "溏心蛋"),
-                    reviewSummary = "湯底濃郁、份量足，凍天食一流。",
-                    reason = "你今日好攰，熱辣辣湯麵最暖胃，又唔會太貴。",
-                    photoUrls = emptyList(),
-                    reviews = listOf(ReviewUi("Alex", 5, "Great broth!", "1 個月前")),
-                    mapsLocation = "123 Sample St, Coquitlam, BC",
-                    hasGoogleData = false,
-                    booking = BookingUi(
-                        primaryLabel = "前往官網訂座",
-                        hint = "會喺瀏覽器打開餐廳官網。",
-                        phoneDisplay = "(604) 555-0123",
-                    ),
-                    transit = TransitDetailUi(
-                        estimateText = "SkyTrain 約 25 分鐘，唔使轉車",
-                        stationText = "近 Metrotown 站 · 行 6 分鐘",
-                        showAlertsButton = true,
-                    ),
-                ),
-            ),
+            state = content,
             onEvent = {},
             snackbarHostState = remember { SnackbarHostState() },
         )
     }
 }
+
+@Preview
+@Composable
+private fun RestaurantDetailPreview() = DetailPreview(
+    RestaurantDetailUiState.Content(
+        sampleRestaurant(),
+        originChoice = OriginChoice.CURRENT_LOCATION,
+        isHomeAreaSet = true,
+        transit = TransitDetailUi.Ride("SkyTrain 約 25 分鐘，唔使轉車", "近 Metrotown 站 · 行 6 分鐘", "由目前位置計"),
+        showAlertsButton = true,
+    ),
+)
+
+@Preview
+@Composable
+private fun RestaurantDetailWalkPreview() = DetailPreview(
+    RestaurantDetailUiState.Content(
+        sampleRestaurant(),
+        originChoice = OriginChoice.HOME_AREA,
+        isHomeAreaSet = true,
+        transit = TransitDetailUi.Walk("行路約 8 分鐘，唔使搭車", "由屋企（Coquitlam Central）計"),
+    ),
+)
+
+@Preview
+@Composable
+private fun RestaurantDetailTransitUnavailablePreview() = DetailPreview(
+    RestaurantDetailUiState.Content(
+        sampleRestaurant(),
+        originChoice = OriginChoice.CURRENT_LOCATION,
+        isHomeAreaSet = true,
+        transit = TransitDetailUi.Unavailable("附近冇 SkyTrain 站，暫時計唔到公共交通時間", "由目前位置計"),
+    ),
+)
+
+@Preview
+@Composable
+private fun RestaurantDetailNoHomeAreaPreview() = DetailPreview(
+    RestaurantDetailUiState.Content(
+        sampleRestaurant(),
+        originChoice = OriginChoice.CURRENT_LOCATION,
+        isHomeAreaSet = false,
+        transit = TransitDetailUi.Ride("SkyTrain 約 25 分鐘，唔使轉車", null, "由目前位置計"),
+    ),
+)
 
 /** Google review rating as filled / outlined star icons. */
 @Composable

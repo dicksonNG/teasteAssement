@@ -1,6 +1,7 @@
 package com.example.teasteassement.feature.transit
 
 import com.example.teasteassement.fakes.TransitTestData.hint
+import com.example.teasteassement.feature.chat.domain.model.HintMode
 import com.example.teasteassement.feature.chat.domain.model.TransitHint
 import com.example.teasteassement.feature.transit.domain.TransitConstraintRanker
 import com.example.teasteassement.feature.transit.domain.model.TransitConstraints
@@ -66,5 +67,29 @@ class TransitConstraintRankerTest {
         assertEquals(true, TransitConstraintRanker.meets(hint(total = 30), TransitConstraints(maxMinutes = 30)))
         assertEquals(false, TransitConstraintRanker.meets(hint(total = 31), TransitConstraints(maxMinutes = 30)))
         assertTrue(TransitConstraintRanker.meets(hint(), TransitConstraints()) == true)
+    }
+
+    @Test
+    fun stationOnlyHintsAreUnknownForMaxMinutesAndRankAfterSatisfiedOnes() {
+        // REGRESSION (M1.1 2a): a station-only hint's totalMinutes is the walk to the station, not the trip, so
+        // "within 30 min" must not treat it as 5 minutes.
+        val stationOnly = hint(total = 5).copy(mode = HintMode.STATION_ONLY)
+        val within30 = TransitConstraints(maxMinutes = 30)
+
+        assertNull(TransitConstraintRanker.meets(stationOnly, within30))
+        val items = listOf(
+            Item("slow", hint(total = 50)),
+            Item("stationOnly", stationOnly),
+            Item("fast", hint(total = 20)),
+        )
+        assertEquals(listOf("fast", "stationOnly", "slow"), rank(items, within30))
+    }
+
+    @Test
+    fun stationOnlyHintStillCountsForOtherConstraints() {
+        val stationOnly = hint(total = 5, transfers = 0).copy(mode = HintMode.STATION_ONLY)
+
+        assertEquals(true, TransitConstraintRanker.meets(stationOnly, TransitConstraints(nearSkyTrain = true)))
+        assertEquals(true, TransitConstraintRanker.meets(stationOnly, TransitConstraints(noTransfer = true)))
     }
 }

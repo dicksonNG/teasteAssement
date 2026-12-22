@@ -76,7 +76,7 @@ val chatModule = module {
             json = get(),
             clock = get(),
             ioDispatcher = get(named(AppDispatcher.IO)),
-            locationProvider = get(), // platformModule
+            originResolver = get(),
             mockReplies = if (get<AppConfig>().useMockAiFallback) MockAssistantReplies() else null,
         )
     }
@@ -87,6 +87,8 @@ val chatModule = module {
     factoryOf(::EnrichRestaurantDetailUseCase)
     viewModelOf(::ChatViewModel)
     viewModel { (messageId: Long, index: Int) ->
-        RestaurantDetailViewModel(messageId = messageId, index = index, getRestaurantDetail = get(), enrichRestaurantDetail = get())
+        RestaurantDetailViewModel(messageId = messageId, index = index, getRestaurantDetail = get(), enrichRestaurantDetail = get(),
+            getTransitToRestaurant = get(), getTasteProfile = get(),
+        )
     }
 }

@@ -47,6 +47,9 @@ data class TransitHintJson(
     val transfers: Int = 0,
     val lines: List<String> = emptyList(),
     val source: String = "OFFLINE_SKYTRAIN",
+    /** HintMode name; old rows have none and decode as RIDE. */
+    val mode: String = "RIDE",
+    val originLabel: String? = null,
 )
 
 @Serializable
