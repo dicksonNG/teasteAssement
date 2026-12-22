@@ -6,6 +6,8 @@ import com.example.teasteassement.feature.profile.domain.model.BudgetLevel
 import com.example.teasteassement.feature.profile.domain.model.DietaryRestriction
 import com.example.teasteassement.feature.profile.domain.model.SpicyLevel
 import com.example.teasteassement.feature.profile.domain.model.TasteProfile
+import com.example.teasteassement.feature.transit.domain.model.StationProximity
+import com.example.teasteassement.feature.transit.domain.model.TransitConstraints
 
 /**
  * Builds the system instruction: warm Hong Kong Cantonese persona, recommending
@@ -18,6 +20,8 @@ internal object GeminiPromptFactory {
         profile: TasteProfile,
         userLocation: GeoPoint? = null,
         group: GroupDiningContext? = null,
+        transitConstraints: TransitConstraints = TransitConstraints(),
+        nearestStation: StationProximity? = null,
     ): String = buildString {
         appendLine("【嚴格範圍｜最重要】")
         appendLine("你只係一個大溫哥華（Metro Vancouver）餐廳同飲食嘅專屬助手。")
@@ -53,7 +57,15 @@ internal object GeminiPromptFactory {
         userLocation?.let { location ->
             appendLine("【用戶大概位置】")
             appendLine("緯度 ${location.latitude.roundTo2()}，經度 ${location.longitude.roundTo2()}（大約 1 公里範圍，你自己推斷係大溫邊一區）。")
+            nearestStation?.let {
+                appendLine("最近 ${it.station.name} 站（${it.station.lines.joinToString("／") { line -> line.displayName }}）。")
+            }
             appendLine("如果用戶問「附近」、「行得到」或者冇講地區，優先推介離呢個位置 5 公里內嘅餐廳，再遠啲就講明。")
+            appendLine()
+        }
+        if (!transitConstraints.isEmpty) {
+            appendLine("【交通要求】")
+            appendLine("用戶要近 SkyTrain 站／唔想轉車，優先揀行路 10 分鐘內到 SkyTrain 站嘅餐廳。")
             appendLine()
         }
         appendLine("【用戶口味檔案】")

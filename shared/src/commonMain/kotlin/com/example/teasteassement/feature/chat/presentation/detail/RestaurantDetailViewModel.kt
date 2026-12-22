@@ -6,8 +6,10 @@ import com.example.teasteassement.feature.chat.domain.model.BookingOption
 import com.example.teasteassement.feature.chat.domain.model.RestaurantCardInfo
 import com.example.teasteassement.feature.chat.domain.model.bookingOption
 import com.example.teasteassement.feature.chat.domain.model.dialablePhoneNumber
+import com.example.teasteassement.feature.chat.domain.usecase.EnrichRestaurantDetailUseCase
 import com.example.teasteassement.feature.chat.domain.usecase.GetRestaurantDetailUseCase
 import com.example.teasteassement.feature.chat.presentation.openStatusUi
+import com.example.teasteassement.feature.transit.domain.model.TransitLinks
 import com.example.teasteassement.feature.chat.presentation.ratingLabel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -27,6 +29,7 @@ class RestaurantDetailViewModel(
     messageId: Long,
     index: Int,
     getRestaurantDetail: GetRestaurantDetailUseCase,
+    private val enrichRestaurantDetail: EnrichRestaurantDetailUseCase,
 ) : ViewModel() {
 
     private val _effects = Channel<RestaurantDetailUiEffect>(Channel.BUFFERED)
@@ -36,10 +39,24 @@ class RestaurantDetailViewModel(
     private var restaurant: RestaurantCardInfo? = null
 
     private val isHoursExpanded = MutableStateFlow(false)
+    private val isPlaceLoading = MutableStateFlow(false)
 
-    val uiState: StateFlow<RestaurantDetailUiState> = combine(getRestaurantDetail(messageId, index), isHoursExpanded) { restaurant, expanded ->
+    init {
+        // One Places lookup when the screen first opens (the ViewModel survives rotation).
+        // Failure is silent: the card stays usable and the next open retries.
+        viewModelScope.launch {
+            isPlaceLoading.value = true
+            try {
+                enrichRestaurantDetail(messageId, index)
+            } finally {
+                isPlaceLoading.value = false
+            }
+        }
+    }
+
+    val uiState: StateFlow<RestaurantDetailUiState> = combine(getRestaurantDetail(messageId, index), isHoursExpanded, isPlaceLoading) { restaurant, expanded, loading ->
         this.restaurant = restaurant
-        restaurant?.let { RestaurantDetailUiState.Content(it.toDetailUi(), isHoursExpanded = expanded) }
+        restaurant?.let { RestaurantDetailUiState.Content(it.toDetailUi(), isHoursExpanded = expanded, isPlaceLoading = loading) }
             ?: RestaurantDetailUiState.NotFound
     }
         .catch { emit(RestaurantDetailUiState.NotFound) }
@@ -56,6 +73,8 @@ class RestaurantDetailViewModel(
                 isHoursExpanded.update { !it }
                 null
             }
+            RestaurantDetailUiEvent.TransitAlertsClicked ->
+                TransitLinks.ALERTS_URL.takeIf { it.isNotBlank() }?.let { RestaurantDetailUiEffect.OpenUrl(it) }
             RestaurantDetailUiEvent.BackClicked -> RestaurantDetailUiEffect.NavigateBack
             RestaurantDetailUiEvent.OpenInMapsClicked -> restaurant?.let {
                 RestaurantDetailUiEffect.OpenMap(it.name, it.mapsLocation)
@@ -110,6 +129,13 @@ private fun RestaurantCardInfo.toDetailUi(): RestaurantDetailUi = RestaurantDeta
     openStatus = openStatusUi(Clock.System.now().toEpochMilliseconds()),
     distanceText = distanceText,
     weeklyHours = weeklyHours,
+    transit = transit?.let {
+        TransitDetailUi(
+            estimateText = it.text,
+            stationText = it.stationText?.takeIf { s -> s != it.text },
+            showAlertsButton = TransitLinks.ALERTS_URL.isNotBlank(),
+        )
+    },
 )
 
 internal fun RestaurantCardInfo.toBookingUi(): BookingUi = when (bookingOption()) {

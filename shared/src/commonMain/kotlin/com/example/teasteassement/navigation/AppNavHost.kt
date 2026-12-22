@@ -83,6 +83,7 @@ fun AppNavHost(
                 messageId = destination.messageId,
                 index = destination.index,
                 onBack = dropUnlessResumed { navController.popBackStack() },
+                onOpenProfile = dropUnlessResumed { navController.navigate(ProfileDestination) },
             )
         }
     }

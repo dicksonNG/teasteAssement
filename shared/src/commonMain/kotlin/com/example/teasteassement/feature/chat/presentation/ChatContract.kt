@@ -17,6 +17,8 @@ data class ChatUiState(
     /** Shown instead of an AI reply when a question isn't about dining. */
     val offTopicNotice: OffTopicNoticeUi? = null,
     val quickPrompts: List<String> = DefaultQuickPrompts,
+    /** The 「我嘅訂位」 top-bar icon; hidden while AI phone booking is behind a feature flag. */
+    val showBookingHistory: Boolean = false,
 ) {
     val isSending: Boolean get() = sendStatus is SendStatus.Sending
     val errorMessage: String? get() = (sendStatus as? SendStatus.Error)?.message
@@ -95,7 +97,13 @@ data class RestaurantCardUi(
     /** Only set while the Places check is fresh (see OpeningHoursFormatter.isFresh). */
     val openStatus: OpenStatusUi? = null,
     val distanceText: String? = null,
+    val transit: TransitPillUi? = null,
+    /** Subtle badge when a transit constraint from the question isn't met; null = nothing to flag. */
+    val transitConstraintNote: String? = null,
 )
+
+@Immutable
+data class TransitPillUi(val text: String, val stationText: String?)
 
 @Immutable
 data class OpenStatusUi(val isOpen: Boolean, val label: String)

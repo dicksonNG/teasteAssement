@@ -24,6 +24,10 @@ data class ProfileUiState(
     val importDialog: ImportDialogState? = null,
     /** Non-null while asking to confirm removing this friend. */
     val friendPendingDelete: FriendUi? = null,
+    /** Name of the chosen home area; null = 「未設定」. */
+    val homeAreaName: String? = null,
+    /** Non-null while the home-area picker is open. */
+    val homeAreaPicker: HomeAreaPickerState? = null,
 ) {
     val canAddTag: Boolean get() = tagInput.isNotBlank()
     val canShare: Boolean get() = nickname.isNotBlank()
@@ -67,6 +71,19 @@ data class ImportDialogState(
 }
 
 @Immutable
+data class HomeAreaUi(val id: String, val name: String)
+
+@Immutable
+data class HomeAreaPickerState(
+    val query: String = "",
+    /** Areas matching [query]. */
+    val areas: List<HomeAreaUi> = emptyList(),
+    val selectedId: String? = null,
+    /** Looking up the current location to snap to the nearest area. */
+    val isLocating: Boolean = false,
+)
+
+@Immutable
 sealed interface SaveStatus {
     data object Idle : SaveStatus
     data object Saving : SaveStatus
@@ -97,6 +114,14 @@ sealed interface ProfileUiEvent {
     data class DeleteFriendClicked(val friend: FriendUi) : ProfileUiEvent
     data object DeleteFriendConfirmed : ProfileUiEvent
     data object DeleteFriendDismissed : ProfileUiEvent
+
+    // Home area (departure origin; only the coarse area id is stored)
+    data object HomeAreaClicked : ProfileUiEvent
+    data class HomeAreaQueryChanged(val text: String) : ProfileUiEvent
+    data class HomeAreaSelected(val id: String) : ProfileUiEvent
+    data object HomeAreaFromLocationClicked : ProfileUiEvent
+    data object HomeAreaCleared : ProfileUiEvent
+    data object HomeAreaPickerDismissed : ProfileUiEvent
 }
 
 sealed interface ProfileUiEffect {

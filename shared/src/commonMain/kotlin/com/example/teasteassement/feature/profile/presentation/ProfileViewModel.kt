@@ -3,6 +3,8 @@ package com.example.teasteassement.feature.profile.presentation
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.teasteassement.core.deeplink.DeepLinkHandler
+import com.example.teasteassement.feature.chat.domain.repository.LocationProvider
+import com.example.teasteassement.feature.transit.domain.repository.MetroAreaDirectory
 import com.example.teasteassement.feature.profile.domain.model.FriendProfile
 import com.example.teasteassement.feature.profile.domain.model.ShareableTasteProfile
 import com.example.teasteassement.feature.profile.domain.model.TasteProfile
@@ -40,6 +42,8 @@ class ProfileViewModel(
     private val parseSharedProfile: ParseSharedTasteProfileUseCase,
     private val buildMyTasteCard: BuildMyTasteCardUseCase,
     private val deepLinkHandler: DeepLinkHandler,
+    private val areas: MetroAreaDirectory,
+    private val locationProvider: LocationProvider,
 ) : ViewModel() {
 
     private data class LocalState(
@@ -53,6 +57,9 @@ class ProfileViewModel(
         val importParsed: ShareableTasteProfile? = null,
         val importSaving: Boolean = false,
         val friendPendingDelete: FriendUi? = null,
+        /** Non-null while the home-area picker is open. */
+        val areaQuery: String? = null,
+        val isLocatingArea: Boolean = false,
     ) {
         val saveStatus: SaveStatus
             get() = when {
@@ -98,6 +105,17 @@ class ProfileViewModel(
                 )
             },
             friendPendingDelete = local.friendPendingDelete,
+            homeAreaName = profile.homeAreaId?.let { areas.byId(it)?.name },
+            homeAreaPicker = local.areaQuery?.let { query ->
+                HomeAreaPickerState(
+                    query = query,
+                    areas = areas.all
+                        .filter { query.isBlank() || it.name.contains(query.trim(), ignoreCase = true) }
+                        .map { HomeAreaUi(it.id, it.name) },
+                    selectedId = profile.homeAreaId,
+                    isLocating = local.isLocatingArea,
+                )
+            },
         )
     }.stateIn(
         scope = viewModelScope,
@@ -153,6 +171,48 @@ class ProfileViewModel(
             is ProfileUiEvent.DeleteFriendClicked -> localState.update { it.copy(friendPendingDelete = event.friend) }
             ProfileUiEvent.DeleteFriendDismissed -> localState.update { it.copy(friendPendingDelete = null) }
             ProfileUiEvent.DeleteFriendConfirmed -> confirmDelete()
+
+            ProfileUiEvent.HomeAreaClicked -> localState.update { it.copy(areaQuery = "") }
+            is ProfileUiEvent.HomeAreaQueryChanged -> localState.update { it.copy(areaQuery = event.text) }
+            is ProfileUiEvent.HomeAreaSelected -> {
+                if (areas.byId(event.id) == null) return
+                closeAreaPicker()
+                save { it.copy(homeAreaId = event.id) }
+            }
+            ProfileUiEvent.HomeAreaCleared -> {
+                closeAreaPicker()
+                save { it.copy(homeAreaId = null) }
+            }
+            ProfileUiEvent.HomeAreaPickerDismissed -> closeAreaPicker()
+            ProfileUiEvent.HomeAreaFromLocationClicked -> pickAreaFromLocation()
+        }
+    }
+
+    private fun closeAreaPicker() {
+        localState.update { it.copy(areaQuery = null, isLocatingArea = false) }
+    }
+
+    /** Snaps the current location to the nearest area; the coordinates are discarded right away. */
+    private fun pickAreaFromLocation() {
+        if (localState.value.isLocatingArea) return
+        localState.update { it.copy(isLocatingArea = true) }
+        viewModelScope.launch {
+            val point = try {
+                locationProvider.getCurrentLocation()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                null
+            }
+            if (point == null) {
+                localState.update { it.copy(isLocatingArea = false) }
+                _effects.send(ProfileUiEffect.ShowSnackbar("搵唔到你而家嘅位置，可以手動揀區域"))
+                return@launch
+            }
+            val area = areas.nearest(point)
+            closeAreaPicker()
+            save { it.copy(homeAreaId = area.id) }
+            _effects.send(ProfileUiEffect.ShowSnackbar("已經設定為「${area.name}」"))
         }
     }
 

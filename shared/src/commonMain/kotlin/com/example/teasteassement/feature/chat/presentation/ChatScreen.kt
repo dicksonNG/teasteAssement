@@ -122,8 +122,10 @@ fun ChatScreen(
                     }
                 },
                 actions = {
-                    IconButton(onClick = { onEvent(ChatUiEvent.OpenBookingHistoryClicked) }) {
-                        Icon(AppIcons.Event, contentDescription = "我嘅訂位")
+                    if (state.showBookingHistory) {
+                        IconButton(onClick = { onEvent(ChatUiEvent.OpenBookingHistoryClicked) }) {
+                            Icon(AppIcons.Event, contentDescription = "我嘅訂位")
+                        }
                     }
                     IconButton(
                         onClick = { onEvent(ChatUiEvent.ClearChatClicked) },

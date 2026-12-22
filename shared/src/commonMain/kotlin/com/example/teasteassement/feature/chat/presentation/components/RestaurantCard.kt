@@ -44,7 +44,13 @@ import androidx.compose.ui.unit.dp
 import com.example.teasteassement.core.designsystem.AppIcons
 import com.example.teasteassement.core.designsystem.DistancePill
 import com.example.teasteassement.core.designsystem.OpenStatusPill
+import com.example.teasteassement.core.designsystem.ConstraintNotePill
 import com.example.teasteassement.core.designsystem.RestaurantImage
+import com.example.teasteassement.core.designsystem.StationPill
+import com.example.teasteassement.core.designsystem.TransitPill
+import com.example.teasteassement.core.designsystem.AppTheme
+import com.example.teasteassement.feature.chat.presentation.TransitPillUi
+import androidx.compose.ui.tooling.preview.Preview
 import com.example.teasteassement.feature.chat.presentation.RestaurantCardUi
 
 /**
@@ -102,13 +108,19 @@ fun RestaurantCard(
                 }
             }
 
-            if (card.openStatus != null || card.distanceText != null) {
+            if (card.openStatus != null || card.distanceText != null || card.transit != null) {
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     card.openStatus?.let { OpenStatusPill(it.isOpen, it.label) }
-                    card.distanceText?.let { DistancePill(it) }
+                    if (card.transit != null) {
+                        TransitPill(card.transit.text)
+                        card.transit.stationText?.let { StationPill(it) }
+                        card.transitConstraintNote?.let { ConstraintNotePill(it) }
+                    } else {
+                        card.distanceText?.let { DistancePill(it) }
+                    }
                 }
             }
 
@@ -252,3 +264,48 @@ internal fun InfoBox(icon: ImageVector, title: String, body: String, highlight: 
 }
 
 private const val MAX_CHIPS = 3
+
+private fun previewCard(
+    transit: TransitPillUi? = null,
+    distanceText: String? = null,
+    note: String? = null,
+) = RestaurantCardUi(
+    key = "1-0", messageId = 1, index = 0, name = "Sample Ramen House", cuisine = "拉麵", district = "Burnaby (Metrotown)",
+    address = "123 Sample St, Burnaby, BC", isAddressVerified = true, priceRange = "$18–$28 CAD", ratingLabel = "4.4",
+    signatureDishes = listOf("豚骨拉麵", "炸雞"), reviewSummary = null, reason = null, thumbnailUrl = null,
+    mapsLocation = "123 Sample St, Burnaby, BC", bookingUrl = "https://example.com",
+    distanceText = distanceText, transit = transit, transitConstraintNote = note,
+)
+
+@Preview
+@Composable
+private fun RestaurantCardTransitPreview() {
+    AppTheme {
+        RestaurantCard(
+            card = previewCard(transit = TransitPillUi("SkyTrain 約 25 分鐘，唔使轉車", "近 Metrotown 站 · 行 6 分鐘")),
+            expanded = false, onToggle = {}, onOpenDetail = {}, onOpenMap = {}, onBook = {},
+        )
+    }
+}
+
+@Preview
+@Composable
+private fun RestaurantCardDistanceOnlyPreview() {
+    AppTheme {
+        RestaurantCard(
+            card = previewCard(distanceText = "2.4 km · 開車約 6 分鐘"),
+            expanded = false, onToggle = {}, onOpenDetail = {}, onOpenMap = {}, onBook = {},
+        )
+    }
+}
+
+@Preview
+@Composable
+private fun RestaurantCardConstraintNotMetPreview() {
+    AppTheme {
+        RestaurantCard(
+            card = previewCard(transit = TransitPillUi("SkyTrain 約 32 分鐘，轉 1 次車", null), note = "要轉車"),
+            expanded = false, onToggle = {}, onOpenDetail = {}, onOpenMap = {}, onBook = {},
+        )
+    }
+}

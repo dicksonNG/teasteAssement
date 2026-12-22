@@ -6,6 +6,7 @@ import com.example.teasteassement.feature.chat.domain.model.MessageAuthor
 import com.example.teasteassement.feature.chat.domain.model.RestaurantCardInfo
 import com.example.teasteassement.feature.chat.domain.repository.ChatRepository
 import com.example.teasteassement.feature.profile.domain.model.TasteProfile
+import com.example.teasteassement.feature.transit.domain.model.TransitConstraints
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -29,6 +30,9 @@ class FakeChatRepository : ChatRepository {
     val sentRequests = mutableListOf<Pair<String, TasteProfile>>()
     val retryFlags = mutableListOf<Boolean>()
     val groups = mutableListOf<GroupDiningContext?>()
+    val transitConstraintsSent = mutableListOf<TransitConstraints>()
+    val enrichDetailCalls = mutableListOf<Pair<Long, Int>>()
+    var enrichDetailResult: Result<Unit> = Result.success(Unit)
     var clearCalls = 0
         private set
 
@@ -39,10 +43,12 @@ class FakeChatRepository : ChatRepository {
         profile: TasteProfile,
         isRetry: Boolean,
         group: GroupDiningContext?,
+        transitConstraints: TransitConstraints,
     ): Result<ChatMessage> {
         sentRequests += text to profile
         retryFlags += isRetry
         groups += group
+        transitConstraintsSent += transitConstraints
         sendGate?.await()
 
         nextFailure?.let { error ->
@@ -56,6 +62,11 @@ class FakeChatRepository : ChatRepository {
 
     override fun observeRestaurant(messageId: Long, index: Int): Flow<RestaurantCardInfo?> =
         messages.map { list -> list.firstOrNull { it.id == messageId }?.restaurants?.getOrNull(index) }
+
+    override suspend fun enrichRestaurantDetail(messageId: Long, index: Int): Result<Unit> {
+        enrichDetailCalls += messageId to index
+        return enrichDetailResult
+    }
 
     override suspend fun clearHistory() {
         clearCalls++

@@ -1,18 +1,11 @@
 package com.example.teasteassement.feature.chat.data
 
-import com.example.teasteassement.core.network.createHttpClient
 import com.example.teasteassement.fakes.FakeAddressVerifier
-import com.example.teasteassement.fakes.testMockEngine
 import com.example.teasteassement.feature.chat.data.enrichment.RestaurantEnricherImpl
-import com.example.teasteassement.feature.chat.data.remote.places.GooglePlacesApi
+import com.example.teasteassement.feature.transit.data.OfflineSkyTrainPlanner
 import com.example.teasteassement.feature.chat.domain.model.GeoMatch
 import com.example.teasteassement.feature.chat.domain.model.GeoPoint
 import com.example.teasteassement.feature.chat.domain.model.RestaurantCardInfo
-import io.ktor.client.engine.mock.MockEngine
-import io.ktor.client.engine.mock.respond
-import io.ktor.http.HttpHeaders
-import io.ktor.http.HttpStatusCode
-import io.ktor.http.headersOf
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
@@ -21,7 +14,6 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlin.test.fail
 
 /**
  * 📘 LESSON 4 — Testing a class with several collaborators
@@ -45,16 +37,11 @@ class RestaurantEnricherImplTest {
         address = "2929 Barnet Hwy, Coquitlam, BC",
     )
 
-    /** A Places client whose HTTP engine fails the test if it is ever used. */
-    private fun TestScope.disabledPlaces() = GooglePlacesApi(
-        httpClient = createHttpClient(MockEngine { fail("Places must not be called without a key") }),
-        apiKey = "",
-    )
+    // Cards never call Places any more (cost fix): the enricher has no Places dependency at all.
+    private fun TestScope.enricher(verifier: FakeAddressVerifier) =
+        RestaurantEnricherImpl(verifier, OfflineSkyTrainPlanner(), ioDispatcher = StandardTestDispatcher(testScheduler))
 
-    private fun TestScope.enricher(verifier: FakeAddressVerifier, places: GooglePlacesApi = disabledPlaces()) =
-        RestaurantEnricherImpl(verifier, places, ioDispatcher = StandardTestDispatcher(testScheduler))
-
-    // ---------- Geocoder path (no Places key) ----------
+    // ---------- Geocoder path ----------
 
     @Test
     fun streetLevelMatchInsideVancouverIsVerified() = runTest {
@@ -109,65 +96,35 @@ class RestaurantEnricherImplTest {
         assertEquals(aiSuggestion, result) // unchanged, and no exception escaped
     }
 
-    // ---------- Places path (key configured, fake server) ----------
+    // ---------- Offline transit hint ----------
+
+    private val metrotownRestaurant = aiSuggestion.copy(name = "Metro Noodle", district = "Burnaby", address = "4700 Kingsway, Burnaby, BC")
+    private val metrotownPoint = GeoPoint(49.2262, -123.0036)
+    private val userInVancouver = GeoPoint(49.2827, -123.1207)
 
     @Test
-    fun placesDataIsUsedWhenAKeyIsConfigured() = runTest {
-        val fakeServer = testMockEngine { request ->
-            val json = headersOf(HttpHeaders.ContentType, "application/json")
-            when {
-                request.url.encodedPath.endsWith("places:searchText") -> respond(
-                    content = """
-                        {"places":[{
-                          "formattedAddress":"2929 Barnet Hwy, Coquitlam, BC V3B 5R5, Canada",
-                          "location":{"latitude":49.2795,"longitude":-122.7988},
-                          "rating":4.6, "userRatingCount":321, "priceLevel":"PRICE_LEVEL_MODERATE",
-                          "websiteUri":"https://demosushi.ca", "nationalPhoneNumber":"(604) 555-0123",
-                          "photos":[{"name":"places/abc/photos/p1"}],
-                          "reviews":[{"rating":5,"text":{"text":"好食！"},"authorAttribution":{"displayName":"Alex"},
-                                      "relativePublishTimeDescription":"1 個月前"}]
-                        }]}
-                    """.trimIndent(),
-                    status = HttpStatusCode.OK,
-                    headers = json,
-                )
-                request.url.encodedPath.endsWith("/media") ->
-                    respond("""{"photoUri":"https://example.com/p1.jpg"}""", HttpStatusCode.OK, json)
-                else -> fail("Unexpected request ${request.url}")
-            }
-        }
-        val places = GooglePlacesApi(createHttpClient(fakeServer), apiKey = "test-key")
-        val verifier = FakeAddressVerifier()
+    fun restaurantNearStationGetsRideEstimateAndStationText() = runTest {
+        val verifier = FakeAddressVerifier(mapOf(metrotownRestaurant.address!! to GeoMatch(metrotownPoint, isStreetLevel = true)))
 
-        val result = enricher(verifier, places).enrich(aiSuggestion)
+        val hint = enricher(verifier).enrich(metrotownRestaurant, userInVancouver).transit
 
-        assertTrue(result.isAddressVerified)
-        assertEquals("2929 Barnet Hwy, Coquitlam, BC V3B 5R5, Canada", result.address)
-        assertEquals(4.6, result.googleRating)
-        assertEquals(2, result.googlePriceLevel)
-        assertEquals("https://demosushi.ca", result.websiteUri)
-        assertEquals("(604) 555-0123", result.phoneNumber)
-        assertEquals(listOf("https://example.com/p1.jpg"), result.photoUrls)
-        assertEquals("Alex", result.reviews.single().authorName)
-        assertTrue(verifier.queries.isEmpty(), "geocoder is not needed when Places succeeds")
-        // 📘 Security check: the key travels in a header, never in a URL.
-        fakeServer.requestHistory.forEach { request ->
-            assertEquals("test-key", request.headers["X-Goog-Api-Key"])
-            assertFalse("test-key" in request.url.toString(), "key leaked into ${request.url}")
-        }
+        assertTrue(hint != null && hint.text.startsWith("SkyTrain 約"), "was $hint")
+        assertTrue(hint.stationText!!.contains("Metrotown"), "was ${hint.stationText}")
     }
 
     @Test
-    fun placesErrorFallsBackToTheGeocoder() = runTest {
-        // Reproduces what we saw on the emulator: Places → 403 PERMISSION_DENIED.
-        val forbidden = testMockEngine { respond("""{"error":{"code":403}}""", HttpStatusCode.Forbidden) }
-        val places = GooglePlacesApi(createHttpClient(forbidden), apiKey = "restricted-key")
-        val verifier = FakeAddressVerifier(mapOf(aiSuggestion.address!! to GeoMatch(coquitlamCentre, isStreetLevel = true)))
+    fun withoutUserLocationOnlyTheStationTextIsSet() = runTest {
+        val verifier = FakeAddressVerifier(mapOf(metrotownRestaurant.address!! to GeoMatch(metrotownPoint, isStreetLevel = true)))
 
-        val result = enricher(verifier, places).enrich(aiSuggestion)
+        val result = enricher(verifier).enrich(metrotownRestaurant, userLocation = null)
 
-        assertTrue(result.isAddressVerified)
-        assertTrue(result.photoUrls.isEmpty())
-        assertEquals(1, verifier.queries.size)
+        assertNull(result.distanceText)
+        assertEquals(result.transit!!.stationText, result.transit!!.text)
+        assertTrue(result.transit!!.text.startsWith("近 Metrotown 站"))
+    }
+
+    @Test
+    fun unverifiedCardHasNoTransitHint() = runTest {
+        assertNull(enricher(FakeAddressVerifier()).enrich(aiSuggestion, userInVancouver).transit)
     }
 }

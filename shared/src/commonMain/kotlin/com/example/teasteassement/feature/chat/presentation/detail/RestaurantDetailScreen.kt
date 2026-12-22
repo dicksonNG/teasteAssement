@@ -69,6 +69,12 @@ import com.example.teasteassement.feature.chat.presentation.components.AddressRo
 import com.example.teasteassement.feature.chat.presentation.components.DishChips
 import com.example.teasteassement.feature.chat.presentation.components.InfoBox
 import com.example.teasteassement.feature.chat.presentation.components.RatingBadge
+import com.example.teasteassement.feature.booking.presentation.visit.PlanVisitBottomSheet
+import com.example.teasteassement.feature.booking.presentation.visit.PlanVisitUiEffect
+import com.example.teasteassement.feature.booking.presentation.visit.PlanVisitUiEvent
+import com.example.teasteassement.feature.booking.presentation.visit.PlanVisitUiState
+import com.example.teasteassement.feature.booking.presentation.visit.PlanVisitViewModel
+import com.example.teasteassement.feature.transit.domain.model.TransitLinks
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
@@ -78,6 +84,7 @@ fun RestaurantDetailRoute(
     messageId: Long,
     index: Int,
     onBack: () -> Unit,
+    onOpenProfile: () -> Unit,
     // Scoped to this screen's navigation back-stack entry: a new ViewModel per opened
     // restaurant, cleared automatically when the user navigates back.
     viewModel: RestaurantDetailViewModel = koinViewModel { parametersOf(messageId, index) },
@@ -86,9 +93,11 @@ fun RestaurantDetailRoute(
     // Also scoped to this entry, so a running AI call survives closing/reopening the sheet.
     voiceBookingViewModel: VoiceBookingViewModel = koinViewModel(),
     menuScanner: MenuScannerViewModel = koinViewModel(),
+    planVisitViewModel: PlanVisitViewModel = koinViewModel { parametersOf(messageId, index) },
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val voiceBookingState by voiceBookingViewModel.uiState.collectAsStateWithLifecycle()
+    val planVisitState by planVisitViewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
 
     ObserveAsEffects(viewModel.effects) { effect ->
@@ -103,6 +112,13 @@ fun RestaurantDetailRoute(
         if (!opened) snackbarHostState.showSnackbar("搵唔到可以打開嘅 App")
     }
 
+    ObserveAsEffects(planVisitViewModel.effects) { effect ->
+        when (effect) {
+            is PlanVisitUiEffect.ShowSnackbar -> snackbarHostState.showSnackbar(effect.message)
+            PlanVisitUiEffect.NavigateToProfile -> onOpenProfile()
+        }
+    }
+
     RestaurantDetailScreen(
         state = state,
         onEvent = viewModel::onEvent,
@@ -110,6 +126,8 @@ fun RestaurantDetailRoute(
         voiceBookingState = voiceBookingState,
         onVoiceBookingEvent = voiceBookingViewModel::onEvent,
         onScanMenu = { name -> menuScanner.onEvent(MenuScannerUiEvent.Open(restaurantName = name)) },
+        planVisitState = planVisitState,
+        onPlanVisitEvent = planVisitViewModel::onEvent,
     )
     MenuScannerHost(menuScanner)
 }
@@ -124,6 +142,8 @@ fun RestaurantDetailScreen(
     voiceBookingState: VoiceBookingUiState = VoiceBookingUiState(),
     onVoiceBookingEvent: (VoiceBookingUiEvent) -> Unit = {},
     onScanMenu: (restaurantName: String) -> Unit = {},
+    planVisitState: PlanVisitUiState = PlanVisitUiState(),
+    onPlanVisitEvent: (PlanVisitUiEvent) -> Unit = {},
 ) {
     val title = (state as? RestaurantDetailUiState.Content)?.restaurant?.name ?: "餐廳詳情"
     Scaffold(
@@ -151,7 +171,9 @@ fun RestaurantDetailScreen(
                 is RestaurantDetailUiState.Content -> DetailContent(
                     restaurant = state.restaurant,
                     isHoursExpanded = state.isHoursExpanded,
+                    isPlaceLoading = state.isPlaceLoading,
                     onEvent = onEvent,
+                    onPlanVisit = { onPlanVisitEvent(PlanVisitUiEvent.Open) },
                     isVoiceBookingAvailable = voiceBookingState.isAvailable,
                     onScanMenu = { onScanMenu(state.restaurant.name) },
                     onAskAiToBook = {
@@ -171,13 +193,18 @@ fun RestaurantDetailScreen(
     if (voiceBookingState.isSheetOpen) {
         VoiceBookingBottomSheet(state = voiceBookingState, onEvent = onVoiceBookingEvent)
     }
+    if (planVisitState.isOpen) {
+        PlanVisitBottomSheet(state = planVisitState, onEvent = onPlanVisitEvent)
+    }
 }
 
 @Composable
 private fun DetailContent(
     restaurant: RestaurantDetailUi,
     isHoursExpanded: Boolean,
+    isPlaceLoading: Boolean,
     onEvent: (RestaurantDetailUiEvent) -> Unit,
+    onPlanVisit: () -> Unit,
     isVoiceBookingAvailable: Boolean,
     onAskAiToBook: () -> Unit,
     onScanMenu: () -> Unit,
@@ -188,7 +215,8 @@ private fun DetailContent(
         modifier = Modifier.fillMaxSize(),
     ) {
         item(key = "map") { MapSection(restaurant) }
-        item(key = "header") { HeaderSection(restaurant, onEvent) }
+        item(key = "header") { HeaderSection(restaurant, isPlaceLoading, onEvent) }
+        item(key = "transit") { TransitSection(restaurant.transit, onEvent, onPlanVisit) }
         if (restaurant.weeklyHours.isNotEmpty()) {
             item(key = "hours") { OpeningHoursSection(restaurant, isHoursExpanded, onEvent) }
         }
@@ -234,7 +262,7 @@ private fun MapSection(restaurant: RestaurantDetailUi) {
 }
 
 @Composable
-private fun HeaderSection(restaurant: RestaurantDetailUi, onEvent: (RestaurantDetailUiEvent) -> Unit) {
+private fun HeaderSection(restaurant: RestaurantDetailUi, isPlaceLoading: Boolean, onEvent: (RestaurantDetailUiEvent) -> Unit) {
     Column(
         modifier = Modifier.padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -259,6 +287,16 @@ private fun HeaderSection(restaurant: RestaurantDetailUi, onEvent: (RestaurantDe
                 restaurant.distanceText?.let { DistancePill(it) }
             }
         }
+        if (isPlaceLoading) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(14.dp))
+                Text(
+                    "載入緊營業時間同評價…",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
         val price = listOfNotNull(
             restaurant.priceRange?.let { "每位 $it" },
             restaurant.googlePriceLabel?.let { "Google 價位 $it" },
@@ -277,6 +315,55 @@ private fun HeaderSection(restaurant: RestaurantDetailUi, onEvent: (RestaurantDe
             }
             OutlinedButton(onClick = { onEvent(RestaurantDetailUiEvent.OpenInMapsClicked) }) {
                 Text("喺地圖搵")
+            }
+        }
+    }
+}
+
+/** Offline SkyTrain estimate, TransLink hint / alerts / attribution, and the calendar sheet button. */
+@Composable
+private fun TransitSection(
+    transit: TransitDetailUi?,
+    onEvent: (RestaurantDetailUiEvent) -> Unit,
+    onPlanVisit: () -> Unit,
+) {
+    Section("出行") {
+        ElevatedCard(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (transit != null) {
+                    IconText(AppIcons.Train, transit.estimateText, style = MaterialTheme.typography.titleSmall)
+                    transit.stationText?.let {
+                        IconText(AppIcons.DirectionsTransit, it, style = MaterialTheme.typography.bodyMedium)
+                    }
+                    Text(
+                        "SkyTrain 估算",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                        "出發前請 check TransLink 最新情況",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    if (transit.showAlertsButton) {
+                        OutlinedButton(
+                            onClick = { onEvent(RestaurantDetailUiEvent.TransitAlertsClicked) },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            ButtonIconLabel(AppIcons.Warning, "TransLink 服務通告")
+                        }
+                    }
+                }
+                FilledTonalButton(onClick = onPlanVisit, modifier = Modifier.fillMaxWidth()) {
+                    ButtonIconLabel(AppIcons.CalendarAddOn, "加入日曆／計出門時間")
+                }
+                if (transit != null) {
+                    Text(
+                        TransitLinks.ATTRIBUTION,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
         }
     }
@@ -488,6 +575,11 @@ private fun RestaurantDetailPreview() {
                         primaryLabel = "前往官網訂座",
                         hint = "會喺瀏覽器打開餐廳官網。",
                         phoneDisplay = "(604) 555-0123",
+                    ),
+                    transit = TransitDetailUi(
+                        estimateText = "SkyTrain 約 25 分鐘，唔使轉車",
+                        stationText = "近 Metrotown 站 · 行 6 分鐘",
+                        showAlertsButton = true,
                     ),
                 ),
             ),

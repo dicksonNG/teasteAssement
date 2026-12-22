@@ -9,6 +9,8 @@ sealed interface RestaurantDetailUiState {
     data class Content(
         val restaurant: RestaurantDetailUi,
         val isHoursExpanded: Boolean = false,
+        /** Places data (hours, reviews, photos) is being fetched: show an inline loading state. */
+        val isPlaceLoading: Boolean = false,
     ) : RestaurantDetailUiState
 }
 
@@ -38,9 +40,20 @@ data class RestaurantDetailUi(
     val openStatus: com.example.teasteassement.feature.chat.presentation.OpenStatusUi? = null,
     val distanceText: String? = null,
     val weeklyHours: List<String> = emptyList(),
+    val transit: TransitDetailUi? = null,
 ) {
     val hasCoordinates: Boolean get() = latitude != null && longitude != null
 }
+
+@Immutable
+data class TransitDetailUi(
+    /** e.g. "SkyTrain 約 25 分鐘，唔使轉車". */
+    val estimateText: String,
+    /** e.g. "近 Metrotown 站 · 行 6 分鐘". */
+    val stationText: String?,
+    /** The alerts button is hidden while there is no URL to open. */
+    val showAlertsButton: Boolean,
+)
 
 @Immutable
 data class BookingUi(
@@ -68,6 +81,7 @@ sealed interface RestaurantDetailUiEvent {
     data object BookTableClicked : RestaurantDetailUiEvent
     data object CallToBookClicked : RestaurantDetailUiEvent
     data object OpeningHoursToggled : RestaurantDetailUiEvent
+    data object TransitAlertsClicked : RestaurantDetailUiEvent
 }
 
 sealed interface RestaurantDetailUiEffect {

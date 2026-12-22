@@ -26,6 +26,12 @@ interface ChatMessageDao {
     @Insert
     suspend fun insert(entity: ChatMessageEntity): Long
 
+    @Query("SELECT * FROM chat_messages WHERE id = :id")
+    suspend fun getById(id: Long): ChatMessageEntity?
+
+    @Query("UPDATE chat_messages SET restaurants_json = :restaurantsJson WHERE id = :id")
+    suspend fun updateRestaurantsJson(id: Long, restaurantsJson: String)
+
     @Query("DELETE FROM chat_messages WHERE id = :id")
     suspend fun deleteById(id: Long)
 

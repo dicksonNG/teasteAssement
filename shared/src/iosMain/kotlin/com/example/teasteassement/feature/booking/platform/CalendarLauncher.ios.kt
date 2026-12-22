@@ -1,6 +1,5 @@
 package com.example.teasteassement.feature.booking.platform
 
-import com.example.teasteassement.feature.booking.domain.model.BookingRecord
 import com.example.teasteassement.feature.booking.domain.model.CalendarError
 import com.example.teasteassement.feature.booking.domain.model.CalendarEventDetails
 import com.example.teasteassement.feature.booking.domain.repository.BookingCalendar
@@ -14,7 +13,6 @@ import kotlinx.cinterop.value
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
-import kotlinx.datetime.TimeZone
 import platform.EventKit.EKAlarm
 import platform.EventKit.EKEntityType
 import platform.EventKit.EKEvent
@@ -25,14 +23,13 @@ import platform.Foundation.NSError
 import platform.Foundation.NSSelectorFromString
 import platform.Foundation.dateWithTimeIntervalSince1970
 import kotlin.coroutines.resume
-import kotlin.time.Clock
 
 actual class CalendarLauncher : BookingCalendar {
 
     private val store = EKEventStore()
 
     @OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
-    actual override suspend fun addRestaurantBookingToCalendar(record: BookingRecord): Result<Unit> =
+    actual override suspend fun addEvent(details: CalendarEventDetails): Result<Unit> =
         withContext(Dispatchers.Main) {
             if (!requestAccess()) {
                 return@withContext Result.failure(
@@ -42,7 +39,6 @@ actual class CalendarLauncher : BookingCalendar {
             val calendar = store.defaultCalendarForNewEvents
                 ?: return@withContext Result.failure(CalendarError("搵唔到預設日曆，請喺「日曆」App 設定一個。"))
 
-            val details = CalendarEventDetails.from(record, Clock.System.now(), TimeZone.currentSystemDefault())
             val event = EKEvent.eventWithEventStore(store).apply {
                 title = details.title
                 location = details.location
@@ -50,7 +46,9 @@ actual class CalendarLauncher : BookingCalendar {
                 startDate = NSDate.dateWithTimeIntervalSince1970(details.startEpochMillis / 1000.0)
                 endDate = NSDate.dateWithTimeIntervalSince1970(details.endEpochMillis / 1000.0)
                 setCalendar(calendar)
-                addAlarm(EKAlarm.alarmWithRelativeOffset(-CalendarEventDetails.ALARM_MINUTES_BEFORE * 60.0))
+                details.alarmMinutesBefore.distinct().forEach { minutes ->
+                    addAlarm(EKAlarm.alarmWithRelativeOffset(-minutes * 60.0))
+                }
             }
 
             memScoped {

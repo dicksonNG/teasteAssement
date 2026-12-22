@@ -8,4 +8,5 @@ data class AppConfig(
     val useOsmGeocoderFallback: Boolean = useMockAiFallback,
     /** Debug builds only: print diagnostic logs (never API keys) to logcat / Xcode console. */
     val debugLogging: Boolean = useMockAiFallback,
+    val features: FeatureFlags = FeatureFlags(),
 )

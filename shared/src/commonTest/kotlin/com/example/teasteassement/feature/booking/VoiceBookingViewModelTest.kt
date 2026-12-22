@@ -120,9 +120,9 @@ class VoiceBookingViewModelTest {
         advanceUntilIdle()
 
         val event = calendar.added.single()
-        assertEquals("Demo Sushi", event.restaurantName)
-        assertEquals("2929 Barnet Hwy", event.address)
-        assertEquals("今晚 7:00", event.dateTimeText)
+        assertTrue("Demo Sushi" in event.title)
+        assertEquals("2929 Barnet Hwy", event.location)
+        assertTrue("今晚 7:00" in event.description)
         assertEquals("已經開咗日曆，記得確認儲存！", vm.uiState.value.calendarMessage)
     }
 

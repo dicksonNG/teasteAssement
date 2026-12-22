@@ -1,6 +1,6 @@
 package com.example.teasteassement.feature.booking.platform
 
-import com.example.teasteassement.feature.booking.domain.model.BookingRecord
+import com.example.teasteassement.feature.booking.domain.model.CalendarEventDetails
 import com.example.teasteassement.feature.booking.domain.repository.BookingCalendar
 
 /**
@@ -11,5 +11,5 @@ import com.example.teasteassement.feature.booking.domain.repository.BookingCalen
  *   with a 30-minute reminder.
  */
 expect class CalendarLauncher : BookingCalendar {
-    override suspend fun addRestaurantBookingToCalendar(record: BookingRecord): Result<Unit>
+    override suspend fun addEvent(details: CalendarEventDetails): Result<Unit>
 }

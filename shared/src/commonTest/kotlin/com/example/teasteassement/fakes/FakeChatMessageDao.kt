@@ -23,6 +23,12 @@ class FakeChatMessageDao : ChatMessageDao {
         return id
     }
 
+    override suspend fun getById(id: Long): ChatMessageEntity? = rows.value.firstOrNull { it.id == id }
+
+    override suspend fun updateRestaurantsJson(id: Long, restaurantsJson: String) {
+        rows.value = rows.value.map { if (it.id == id) it.copy(restaurantsJson = restaurantsJson) else it }
+    }
+
     override suspend fun deleteById(id: Long) {
         rows.value = rows.value.filterNot { it.id == id }
     }

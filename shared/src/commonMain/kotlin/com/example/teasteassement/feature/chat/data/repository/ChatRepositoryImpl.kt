@@ -1,11 +1,18 @@
 package com.example.teasteassement.feature.chat.data.repository
 
+import com.example.teasteassement.feature.transit.domain.model.TransitConstraints
 import com.example.teasteassement.feature.chat.data.remote.dto.ThinkingConfigDto
 import com.example.teasteassement.feature.profile.domain.group.GroupDiningContext
 import com.example.teasteassement.core.common.AppLog
 import com.example.teasteassement.core.common.suspendRunCatching
 import com.example.teasteassement.feature.chat.data.local.ChatMessageDao
+import com.example.teasteassement.feature.chat.data.enrichment.PlaceDetailEnricher
 import com.example.teasteassement.feature.chat.data.local.ChatMessageEntity
+import com.example.teasteassement.feature.chat.data.local.RestaurantCardJson
+import com.example.teasteassement.feature.chat.data.local.toJson
+import com.example.teasteassement.feature.transit.domain.TransitConstraintRanker
+import com.example.teasteassement.feature.transit.domain.repository.TransitPlanner
+import kotlinx.serialization.builtins.ListSerializer
 import com.example.teasteassement.feature.chat.data.local.restaurantsToDomain
 import com.example.teasteassement.feature.chat.data.local.toDomain
 import com.example.teasteassement.feature.chat.data.local.toEntity
@@ -49,6 +56,8 @@ class ChatRepositoryImpl(
     private val dao: ChatMessageDao,
     private val geminiApi: GeminiApi,
     private val restaurantEnricher: RestaurantEnricher,
+    private val placeDetailEnricher: PlaceDetailEnricher? = null,
+    private val transitPlanner: TransitPlanner? = null,
     private val json: Json,
     private val clock: Clock,
     private val ioDispatcher: CoroutineDispatcher,
@@ -67,6 +76,7 @@ class ChatRepositoryImpl(
         profile: TasteProfile,
         isRetry: Boolean,
         group: GroupDiningContext?,
+        transitConstraints: TransitConstraints,
     ): Result<ChatMessage> =
         withContext(ioDispatcher) {
             if (!geminiApi.hasApiKey) return@withContext Result.failure(ChatError.MissingApiKey)
@@ -77,18 +87,19 @@ class ChatRepositoryImpl(
             suspendRunCatching {
                 val history = dao.getRecent(CONTEXT_WINDOW)
                 val userLocation = currentLocationOrNull()
-                val reply = fetchReply(text, history, profile, userLocation, group)
+                val reply = fetchReply(text, history, profile, userLocation, group, transitConstraints)
                 if (reply.isOffTopic) {
                     // Keep off-topic turns out of the chat and out of future AI context.
                     history.lastOrNull { it.author == MessageAuthor.USER.name }?.let { dao.deleteById(it.id) }
                     throw ChatError.OffTopic(reply.reply, isLocal = false)
                 }
                 // Verify every suggestion in parallel before persisting (never throws).
-                val restaurants = coroutineScope {
+                val enriched = coroutineScope {
                     reply.restaurants
                         .map { suggestion -> async { restaurantEnricher.enrich(suggestion.toDomain(), userLocation) } }
                         .awaitAll()
                 }
+                val restaurants = applyTransitConstraints(enriched, transitConstraints)
                 val assistant = newMessage(
                     author = MessageAuthor.ASSISTANT,
                     text = reply.reply,
@@ -110,6 +121,51 @@ class ChatRepositoryImpl(
             .map { entity -> entity?.restaurantsToDomain(json)?.getOrNull(index) }
             .flowOn(ioDispatcher)
 
+    override suspend fun enrichRestaurantDetail(messageId: Long, index: Int): Result<Unit> =
+        withContext(ioDispatcher) {
+            try {
+                val entity = dao.getById(messageId)
+                    ?: return@withContext Result.failure(ChatError.InvalidResponse())
+                val cards = entity.restaurantsToDomain(json)
+                val card = cards.getOrNull(index)
+                    ?: return@withContext Result.failure(ChatError.InvalidResponse())
+                if (card.isPlaceDetailLoaded) return@withContext Result.success(Unit)
+
+                // No Places key: nothing to fetch, not an error (the card simply has no place details).
+                if (placeDetailEnricher?.isEnabled != true) return@withContext Result.success(Unit)
+                val detailed = placeDetailEnricher.fetch(card)
+                    ?: return@withContext Result.failure(ChatError.Network(IllegalStateException("Places unavailable")))
+                // Keep card-level fields (distance, transit, constraint flag) the Places step doesn't own.
+                val merged = detailed.copy(
+                    distanceText = card.distanceText,
+                    transit = card.transit,
+                    meetsTransitConstraints = card.meetsTransitConstraints,
+                    isPlaceDetailLoaded = true,
+                )
+                val updated = cards.toMutableList().also { it[index] = merged }
+                dao.updateRestaurantsJson(
+                    messageId,
+                    json.encodeToString(ListSerializer(RestaurantCardJson.serializer()), updated.map { it.toJson() }),
+                )
+                Result.success(Unit)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                AppLog.d("ChatRepository: enrichRestaurantDetail failed: $e")
+                Result.failure(e.toChatError())
+            }
+        }
+
+    /** Adds the per-card "meets" flag and moves matching cards first. No-op without constraints. */
+    private fun applyTransitConstraints(
+        cards: List<RestaurantCardInfo>,
+        constraints: TransitConstraints,
+    ): List<RestaurantCardInfo> {
+        if (constraints.isEmpty) return cards
+        val flagged = cards.map { it.copy(meetsTransitConstraints = TransitConstraintRanker.meets(it.transit, constraints)) }
+        return TransitConstraintRanker.rank(flagged, { it.transit }, constraints)
+    }
+
     override suspend fun clearHistory() = withContext(ioDispatcher) { dao.clearAll() }
 
     /** Location is a nice-to-have: never wait long for it, never fail because of it. */
@@ -122,10 +178,17 @@ class ChatRepositoryImpl(
         profile: TasteProfile,
         userLocation: GeoPoint?,
         group: GroupDiningContext?,
+        transitConstraints: TransitConstraints,
     ) =
         GenerateContentRequest(
             systemInstruction = ContentDto(
-                parts = listOf(PartDto(GeminiPromptFactory.systemInstruction(profile, userLocation, group))),
+                parts = listOf(PartDto(GeminiPromptFactory.systemInstruction(
+                    profile = profile,
+                    userLocation = userLocation,
+                    group = group,
+                    transitConstraints = transitConstraints,
+                    nearestStation = userLocation?.let { transitPlanner?.nearestStation(it) },
+                ))),
             ),
             contents = historyContents(history),
             generationConfig = GenerationConfigDto(
@@ -164,8 +227,9 @@ class ChatRepositoryImpl(
         profile: TasteProfile,
         userLocation: GeoPoint?,
         group: GroupDiningContext?,
+        transitConstraints: TransitConstraints,
     ): AssistantReplyDto = try {
-        geminiApi.generateContent(buildRequest(history, profile, userLocation, group)).parseReply()
+        geminiApi.generateContent(buildRequest(history, profile, userLocation, group, transitConstraints)).parseReply()
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {

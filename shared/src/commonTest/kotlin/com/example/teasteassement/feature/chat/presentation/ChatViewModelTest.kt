@@ -77,6 +77,7 @@ class ChatViewModelTest {
         clearChatHistory = ClearChatHistoryUseCase(chatRepository),
         observeFriends = ObserveFriendProfilesUseCase(friendRepository),
         clock = clock,
+        features = com.example.teasteassement.core.config.FeatureFlags(),
     )
 
     /** Creates the ViewModel and keeps its uiState "hot" like a visible screen would. */

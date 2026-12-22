@@ -12,6 +12,8 @@ data class TasteProfile(
     val preferredCuisines: List<String> = emptyList(),
     /** Free-form tags learnt over time from conversations, e.g. "鍾意打邊爐", "唔食香菜". */
     val dynamicTags: List<String> = emptyList(),
+    /** Coarse Metro Vancouver area id (MetroArea.id) used as the departure origin; null = not set. */
+    val homeAreaId: String? = null,
 ) {
     companion object {
         val Default = TasteProfile()

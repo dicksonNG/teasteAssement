@@ -1,5 +1,6 @@
 package com.example.teasteassement.feature.chat.presentation
 
+import com.example.teasteassement.core.config.FeatureFlags
 import com.example.teasteassement.feature.chat.domain.guard.DiningQueryGuard
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
@@ -31,6 +32,7 @@ class ChatViewModel(
     private val clearChatHistory: ClearChatHistoryUseCase,
     observeFriends: ObserveFriendProfilesUseCase,
     private val clock: Clock,
+    features: FeatureFlags,
 ) : ViewModel() {
 
     /** Screen-local state that isn't persisted. */
@@ -57,6 +59,8 @@ class ChatViewModel(
         .catch { emit(emptyList()) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
+    private val showBookingHistory = features.voiceBooking
+
     val uiState: StateFlow<ChatUiState> = combine(
         getChatHistory()
             .map { messages -> messages.map { it.toUi() } }
@@ -77,11 +81,12 @@ class ChatViewModel(
             groupFriends = friends.map { GroupFriendUi(it.id, it.nickname, isSelected = it.id in local.selectedFriendIds) },
             showGroupPicker = local.showGroupPicker,
             offTopicNotice = local.offTopicNotice,
+            showBookingHistory = showBookingHistory,
         )
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = ChatUiState(isLoadingHistory = true),
+        initialValue = ChatUiState(isLoadingHistory = true, showBookingHistory = showBookingHistory),
     )
 
     fun onEvent(event: ChatUiEvent) {

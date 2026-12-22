@@ -7,6 +7,7 @@ import com.example.teasteassement.feature.chat.domain.model.ChatError
 import com.example.teasteassement.feature.chat.domain.model.ChatMessage
 import com.example.teasteassement.feature.chat.domain.repository.ChatRepository
 import com.example.teasteassement.feature.profile.domain.repository.TasteProfileRepository
+import com.example.teasteassement.feature.transit.domain.TransitConstraintParser
 import kotlinx.coroutines.flow.first
 
 /**
@@ -31,6 +32,8 @@ class SendMessageUseCase(
         }
         val profile = tasteProfileRepository.observeTasteProfile().first()
         val group = diningFriends.takeIf { it.isNotEmpty() }?.let { GroupTasteMerger.merge(profile, it) }
-        return chatRepository.sendMessage(trimmed, profile, isRetry, group)
+        // Parsed on device (zero tokens). On retry the same text is re-sent, so the same constraints apply.
+        val constraints = TransitConstraintParser.parse(trimmed)
+        return chatRepository.sendMessage(trimmed, profile, isRetry, group, constraints)
     }
 }

@@ -93,7 +93,7 @@ class BookingHistoryViewModelTest {
         vm.onEvent(BookingHistoryUiEvent.AddToCalendarClicked(1))
         advanceUntilIdle()
 
-        assertEquals("Demo Sushi", calendar.added.single().restaurantName)
+        assertTrue("Demo Sushi" in calendar.added.single().title)
         val message = assertIs<BookingHistoryUiEffect.ShowMessage>(vm.effects.first())
         assertTrue("日曆" in message.message)
     }

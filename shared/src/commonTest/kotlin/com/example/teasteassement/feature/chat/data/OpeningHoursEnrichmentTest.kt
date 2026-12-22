@@ -4,7 +4,9 @@ import com.example.teasteassement.core.network.createHttpClient
 import com.example.teasteassement.fakes.FakeAddressVerifier
 import com.example.teasteassement.fakes.TestTime
 import com.example.teasteassement.fakes.testMockEngine
+import com.example.teasteassement.feature.chat.data.enrichment.PlaceDetailEnricher
 import com.example.teasteassement.feature.chat.data.enrichment.RestaurantEnricherImpl
+import com.example.teasteassement.feature.transit.data.OfflineSkyTrainPlanner
 import com.example.teasteassement.feature.chat.data.remote.GeminiPromptFactory
 import com.example.teasteassement.feature.chat.data.remote.places.GooglePlacesApi
 import com.example.teasteassement.feature.chat.domain.model.GeoMatch
@@ -31,7 +33,7 @@ class OpeningHoursEnrichmentTest {
     private val userAtWaterfront = GeoPoint(49.2856, -123.1115)
 
     @Test
-    fun placesOpeningHoursAndDistanceAreFilledIn() = runTest {
+    fun placesOpeningHoursAreFilledInByTheDetailStep() = runTest {
         val requestedFieldMasks = mutableListOf<String?>()
         val server = testMockEngine { request ->
             requestedFieldMasks += request.headers["X-Goog-FieldMask"]
@@ -43,32 +45,28 @@ class OpeningHoursEnrichmentTest {
                 headersOf(HttpHeaders.ContentType, "application/json"),
             )
         }
-        val enricher = RestaurantEnricherImpl(
-            addressVerifier = FakeAddressVerifier(),
+        val detail = PlaceDetailEnricher(
             placesApi = GooglePlacesApi(createHttpClient(server), apiKey = "k"),
             ioDispatcher = StandardTestDispatcher(testScheduler),
             clock = TestTime.clock,
             timeZone = TestTime.vancouver,
         )
 
-        val result = enricher.enrich(suggestion, userAtWaterfront)
+        val result = detail.fetch(suggestion)!!
 
         assertTrue(requestedFieldMasks.single()!!.contains("places.currentOpeningHours"))
         assertEquals(true, result.isOpenNow)
         assertEquals("營業中 · 22:30 打烊", result.openingStatusText, "06:30Z = 22:30 in Vancouver")
         assertEquals(listOf("星期一: 11:30–22:30", "星期二: 11:30–22:30"), result.weeklyHours)
         assertEquals(TestTime.now.toEpochMilliseconds(), result.openingCheckedAtMillis)
-        assertTrue(result.distanceText!!.startsWith("22.7 km"), "was ${result.distanceText}")
     }
 
     @Test
-    fun hangingPlacesStillFallsBackToTheGeocoder() = runTest {
-        // REGRESSION TEST: seen on the emulator — Places hung, used the whole shared time budget,
-        // and the geocoder never ran, so every restaurant showed 未核實 with no distance.
-        val hangingPlaces = testMockEngine { kotlinx.coroutines.delay(60_000); error("unreachable") }
+    fun cardEnrichmentFillsDistanceWithoutAnyPlacesCall() = runTest {
+        // REGRESSION TEST (cost fix): cards used to hit Places for every suggestion.
         val enricher = RestaurantEnricherImpl(
             addressVerifier = FakeAddressVerifier(mapOf("2929 Barnet Hwy" to GeoMatch(GeoPoint(49.2795, -122.7988), true))),
-            placesApi = GooglePlacesApi(createHttpClient(hangingPlaces), apiKey = "k"),
+            offlinePlanner = OfflineSkyTrainPlanner(),
             ioDispatcher = StandardTestDispatcher(testScheduler),
         )
 
@@ -76,13 +74,15 @@ class OpeningHoursEnrichmentTest {
 
         assertTrue(result.isAddressVerified)
         assertTrue(result.distanceText!!.startsWith("22.7 km"))
+        assertFalse(result.isPlaceDetailLoaded)
+        assertNull(result.isOpenNow)
     }
 
     @Test
     fun withoutUserLocationThereIsNoDistance() = runTest {
         val enricher = RestaurantEnricherImpl(
             addressVerifier = FakeAddressVerifier(mapOf("2929 Barnet Hwy" to GeoMatch(GeoPoint(49.2795, -122.7988), true))),
-            placesApi = GooglePlacesApi(createHttpClient(testMockEngine { error("no key") }), apiKey = ""),
+            offlinePlanner = OfflineSkyTrainPlanner(),
             ioDispatcher = StandardTestDispatcher(testScheduler),
         )
 
@@ -105,10 +105,11 @@ class OpeningHoursEnrichmentTest {
     @Test
     fun staleOpenStatusIsHiddenOnTheCard() {
         val now = TestTime.now.toEpochMilliseconds()
-        val fresh = suggestion.copy(isOpenNow = false, openingStatusText = "休息中", openingCheckedAtMillis = now - 5 * 60_000)
+        val fresh = suggestion.copy(isOpenNow = false, openingStatusText = "休息中", openingCheckedAtMillis = now - 5 * 60_000, isPlaceDetailLoaded = true)
         val stale = fresh.copy(openingCheckedAtMillis = now - 3 * 60 * 60_000)
 
         assertEquals(false, fresh.openStatusUi(now)!!.isOpen)
+        assertNull(fresh.copy(isPlaceDetailLoaded = false).openStatusUi(now), "cards only show the badge after the detail screen loaded Places")
         assertNull(stale.openStatusUi(now), "a 3-hour-old 「休息中」 would be misleading")
     }
 }

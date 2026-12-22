@@ -20,6 +20,7 @@ internal object TasteProfileKeys {
     val PREFERRED_CUISINES = stringPreferencesKey("preferred_cuisines_json")
     val DYNAMIC_TAGS = stringPreferencesKey("dynamic_tags_json")
     val NICKNAME = stringPreferencesKey("nickname")
+    val HOME_AREA_ID = stringPreferencesKey("home_area_id")
 }
 
 private val stringListSerializer = ListSerializer(String.serializer())
@@ -44,6 +45,7 @@ internal fun Preferences.toDomain(json: Json): TasteProfile {
         dynamicTags = this[TasteProfileKeys.DYNAMIC_TAGS]
             ?.let { json.decodeListOrNull(it) }
             ?: default.dynamicTags,
+        homeAreaId = this[TasteProfileKeys.HOME_AREA_ID],
     )
 }
 
@@ -54,6 +56,8 @@ internal fun MutablePreferences.writeFrom(profile: TasteProfile, json: Json) {
     this[TasteProfileKeys.BUDGET_LEVEL] = profile.budgetLevel.name
     this[TasteProfileKeys.PREFERRED_CUISINES] = json.encodeToString(stringListSerializer, profile.preferredCuisines)
     this[TasteProfileKeys.DYNAMIC_TAGS] = json.encodeToString(stringListSerializer, profile.dynamicTags)
+    val homeAreaId = profile.homeAreaId
+    if (homeAreaId.isNullOrBlank()) remove(TasteProfileKeys.HOME_AREA_ID) else this[TasteProfileKeys.HOME_AREA_ID] = homeAreaId
 }
 
 private inline fun <reified E : Enum<E>> enumValueOrNull(name: String): E? =

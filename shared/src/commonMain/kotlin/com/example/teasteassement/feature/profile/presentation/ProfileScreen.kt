@@ -54,6 +54,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.teasteassement.core.designsystem.AppIcons
 import com.example.teasteassement.core.designsystem.AppTheme
+import com.example.teasteassement.core.location.RequestLocationPermission
 import com.example.teasteassement.core.presentation.ObserveAsEffects
 import com.example.teasteassement.feature.profile.domain.model.BudgetLevel
 import com.example.teasteassement.feature.profile.domain.model.DietaryRestriction
@@ -68,6 +69,7 @@ fun ProfileRoute(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
+    RequestLocationPermission()
 
     ObserveAsEffects(viewModel.effects) { effect ->
         when (effect) {
@@ -142,9 +144,13 @@ fun ProfileScreen(
             ProfileSection("分享我嘅口味卡", "傳俾朋友，佢哋約飯局時 AI 就會照顧埋你口味（只會分享辣度、預算、菜系同戒口）") {
                 ShareMyCardContent(state, onEvent)
             }
+            ProfileSection("屋企所在區域", "計出門時間會用嚟做起點（只儲存喺呢部機，唔會分享）") {
+                HomeAreaContent(state.homeAreaName, onEvent)
+            }
             ProfileSection("飯友口味名單", "匯入朋友嘅口味卡，喺傾偈頁開「飯局模式」就可以一齊揀餐廳") {
                 FriendsContent(state.friends, onEvent)
             }
+            ProfileSection("關於資料來源") { DataSourcesContent() }
             Text(
                 text = "所有改動都會自動儲存",
                 style = MaterialTheme.typography.bodySmall,
@@ -154,6 +160,7 @@ fun ProfileScreen(
         }
         state.importDialog?.let { ImportFriendDialog(it, onEvent) }
         state.friendPendingDelete?.let { DeleteFriendDialog(it, onEvent) }
+        state.homeAreaPicker?.let { HomeAreaPickerDialog(it, onEvent) }
     }
 }
 
@@ -331,6 +338,7 @@ private fun ProfileScreenPreview() {
                 dynamicTags = listOf("唔鍾意排隊"),
                 saveStatus = SaveStatus.Saved,
                 nickname = "阿明",
+                homeAreaName = "Burnaby",
                 friends = listOf(FriendUi(1, "Karen", listOf(TasteLine(TasteLineKind.SPICE, "食辣：唔辣"), TasteLine(TasteLineKind.FAVORITE, "鍾意：粵菜、點心")))),
             ),
             onEvent = {},

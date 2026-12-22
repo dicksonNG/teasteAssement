@@ -33,6 +33,20 @@ data class RestaurantCardJson(
     val weeklyHours: List<String> = emptyList(),
     val openingCheckedAtMillis: Long? = null,
     val distanceText: String? = null,
+    val transit: TransitHintJson? = null,
+    val meetsTransitConstraints: Boolean? = null,
+    val isPlaceDetailLoaded: Boolean = false,
+)
+
+/** Lines are stored by enum name; unknown names (future lines) are skipped when decoding. */
+@Serializable
+data class TransitHintJson(
+    val text: String,
+    val stationText: String? = null,
+    val totalMinutes: Int = 0,
+    val transfers: Int = 0,
+    val lines: List<String> = emptyList(),
+    val source: String = "OFFLINE_SKYTRAIN",
 )
 
 @Serializable

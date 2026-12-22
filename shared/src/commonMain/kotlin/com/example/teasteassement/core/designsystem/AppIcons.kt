@@ -18,7 +18,10 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.ContentPaste
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Directions
+import androidx.compose.material.icons.rounded.DirectionsTransit
+import androidx.compose.material.icons.rounded.Train
 import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.ErrorOutline
@@ -83,9 +86,12 @@ object AppIcons {
     val Directions: ImageVector get() = Icons.Rounded.Directions
     val Walk: ImageVector get() = Icons.AutoMirrored.Rounded.DirectionsWalk
     val Car: ImageVector get() = Icons.Rounded.DirectionsCar
+    val Train: ImageVector get() = Icons.Rounded.Train
+    val DirectionsTransit: ImageVector get() = Icons.Rounded.DirectionsTransit
 
     // Booking & contact
     val Event: ImageVector get() = Icons.Rounded.Event
+    val CalendarAddOn: ImageVector get() = Icons.Rounded.CalendarMonth
     val Phone: ImageVector get() = Icons.Rounded.Phone
     val PhoneInTalk: ImageVector get() = Icons.Rounded.PhoneInTalk
     val AiAgent: ImageVector get() = Icons.Rounded.SmartToy

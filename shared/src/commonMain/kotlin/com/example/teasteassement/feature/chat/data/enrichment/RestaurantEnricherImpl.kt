@@ -1,126 +1,85 @@
 package com.example.teasteassement.feature.chat.data.enrichment
 
-import com.example.teasteassement.core.common.AppLog
 import com.example.teasteassement.core.common.suspendRunCatching
 import com.example.teasteassement.feature.chat.data.geocoding.MetroVancouverBounds
-import com.example.teasteassement.feature.chat.data.remote.places.GooglePlacesApi
-import com.example.teasteassement.feature.chat.data.remote.places.OpeningHoursDto
-import com.example.teasteassement.feature.chat.data.remote.places.PlaceDto
 import com.example.teasteassement.feature.chat.domain.model.GeoPoint
-import com.example.teasteassement.feature.chat.domain.model.OpeningHoursFormatter
+import com.example.teasteassement.feature.chat.domain.model.RestaurantCardInfo
+import com.example.teasteassement.feature.chat.domain.model.TransitHint
 import com.example.teasteassement.feature.chat.domain.model.calculateDistanceKm
 import com.example.teasteassement.feature.chat.domain.model.formatDistanceAndDriveTime
-import com.example.teasteassement.feature.chat.domain.model.PlaceReview
-import com.example.teasteassement.feature.chat.domain.model.RestaurantCardInfo
 import com.example.teasteassement.feature.chat.domain.repository.AddressVerifier
 import com.example.teasteassement.feature.chat.domain.repository.RestaurantEnricher
+import com.example.teasteassement.feature.transit.domain.TransitTextFormatter
+import com.example.teasteassement.feature.transit.domain.model.EstimateSource
+import com.example.teasteassement.feature.transit.domain.repository.TransitPlanner
 import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import kotlinx.datetime.TimeZone
-import kotlin.math.roundToInt
-import kotlin.time.Clock
-import kotlin.time.Instant
 
 /**
- * 1. Google Places (if a key is configured): real coordinates, formatted address,
- *    photos, Google rating and top reviews.
- * 2. Otherwise / on failure: platform geocoder on the AI address, then on name + district.
- * A match only counts as verified when it falls inside Metro Vancouver.
+ * Chat-card enrichment. Cards NEVER call Google Places (cost): Places runs once when the
+ * detail screen opens ([PlaceDetailEnricher]).
+ *
+ * 1. Device/OSM geocoder on the AI address, then on name + district -> coordinates + verification.
+ *    A match only counts as verified when it falls inside Metro Vancouver.
+ * 2. With coordinates: distance text (needs the user's location) and an offline SkyTrain
+ *    [TransitHint]. Without a user location only the "near X station" text is set.
  */
 class RestaurantEnricherImpl(
     private val addressVerifier: AddressVerifier,
-    private val placesApi: GooglePlacesApi,
+    private val offlinePlanner: TransitPlanner,
     private val ioDispatcher: CoroutineDispatcher,
-    private val clock: Clock = Clock.System,
-    private val timeZone: TimeZone = TimeZone.currentSystemDefault(),
 ) : RestaurantEnricher {
 
     override suspend fun enrich(restaurant: RestaurantCardInfo, userLocation: GeoPoint?): RestaurantCardInfo =
         withContext(ioDispatcher) {
-            // Separate budgets: a hanging Places call must not starve the geocoder fallback.
-            val viaPlaces = if (placesApi.isEnabled) {
-                withTimeoutOrNull(PLACES_TIMEOUT_MILLIS) {
-                    suspendRunCatching { enrichWithPlaces(restaurant) }
-                        .onFailure { AppLog.d("RestaurantEnricher: Places lookup failed: ${it.message?.take(160)}") }
-                        .getOrNull()
-                } ?: null.also { AppLog.d("RestaurantEnricher: Places unavailable for ${restaurant.name}; using geocoder") }
-            } else {
-                null
-            }
-            val enriched = viaPlaces
-                ?: withTimeoutOrNull(GEOCODER_TIMEOUT_MILLIS) { enrichWithGeocoder(restaurant) }
+            val enriched = withTimeoutOrNull(GEOCODER_TIMEOUT_MILLIS) { enrichWithGeocoder(restaurant) }
                 ?: restaurant
             enriched.withDistanceFrom(userLocation)
         }
 
-    private fun RestaurantCardInfo.withDistanceFrom(user: GeoPoint?): RestaurantCardInfo {
+    private suspend fun RestaurantCardInfo.withDistanceFrom(user: GeoPoint?): RestaurantCardInfo {
         val lat = latitude ?: return this
         val lng = longitude ?: return this
-        if (user == null) return this
-        return copy(distanceText = formatDistanceAndDriveTime(calculateDistanceKm(user, GeoPoint(lat, lng))))
+        val point = GeoPoint(lat, lng)
+        val withDistance = if (user == null) {
+            this
+        } else {
+            copy(distanceText = formatDistanceAndDriveTime(calculateDistanceKm(user, point)))
+        }
+        return withDistance.copy(transit = transitHint(user, point))
     }
 
-    private fun RestaurantCardInfo.withOpeningHours(hours: OpeningHoursDto?): RestaurantCardInfo {
-        val openNow = hours?.openNow ?: return copy(weeklyHours = hours?.weekdayDescriptions.orEmpty())
-        val now = clock.now()
-        return copy(
-            isOpenNow = openNow,
-            openingStatusText = OpeningHoursFormatter.statusText(
-                isOpenNow = openNow,
-                nextCloseTime = hours.nextCloseTime?.toInstantOrNull(),
-                nextOpenTime = hours.nextOpenTime?.toInstantOrNull(),
-                now = now,
-                timeZone = timeZone,
-            ),
-            weeklyHours = hours.weekdayDescriptions,
-            openingCheckedAtMillis = now.toEpochMilliseconds(),
-        )
-    }
-
-    private fun String.toInstantOrNull(): Instant? = runCatching { Instant.parse(this) }.getOrNull()
-
-    private suspend fun enrichWithPlaces(restaurant: RestaurantCardInfo): RestaurantCardInfo? {
-        val query = "${restaurant.name}, ${restaurant.address ?: restaurant.district}, BC"
-        val place = placesApi.findPlace(query) ?: return null
-        val point = place.location
-            ?.let { GeoPoint(it.latitude, it.longitude) }
-            ?.takeIf(MetroVancouverBounds::contains)
-            ?: return null
-
-        return restaurant.copy(
-            address = place.formattedAddress ?: restaurant.address,
-            latitude = point.latitude,
-            longitude = point.longitude,
-            isAddressVerified = true,
-            photoUrls = resolvePhotos(place),
-            googleRating = place.rating,
-            googleRatingCount = place.userRatingCount,
-            googlePriceLevel = place.priceLevel?.toPriceLevel(),
-            websiteUri = place.websiteUri?.takeIf { it.isNotBlank() },
-            phoneNumber = place.nationalPhoneNumber?.takeIf { it.isNotBlank() },
-            reviews = place.reviews.take(MAX_REVIEWS).mapNotNull { review ->
-                val text = (review.text ?: review.originalText)?.text?.takeIf { it.isNotBlank() }
-                    ?: return@mapNotNull null
-                PlaceReview(
-                    authorName = review.authorAttribution?.displayName ?: "Google 用戶",
-                    rating = review.rating?.roundToInt(),
-                    text = text,
-                    relativeTime = review.relativePublishTimeDescription,
+    /**
+     * Full hint (ride estimate + station text) when a route exists; station-only hint
+     * (text = "近 X 站 · 行 N 分鐘", totalMinutes = walk minutes, 0 transfers) when we only
+     * know the restaurant is near a station; null when neither applies (UI shows the distance pill).
+     */
+    private suspend fun transitHint(user: GeoPoint?, restaurant: GeoPoint): TransitHint? =
+        suspendRunCatching {
+            val proximity = offlinePlanner.nearestStation(restaurant)
+            val stationText = proximity?.let(TransitTextFormatter::stationText)
+            val estimate = user?.let { offlinePlanner.estimate(it, restaurant) }
+            when {
+                estimate != null -> TransitHint(
+                    text = TransitTextFormatter.cardText(estimate),
+                    stationText = stationText,
+                    totalMinutes = estimate.totalMinutes,
+                    transfers = estimate.transfers,
+                    lines = estimate.lines,
+                    source = estimate.source,
                 )
-            },
-        ).withOpeningHours(place.currentOpeningHours)
-    }
-
-    private suspend fun resolvePhotos(place: PlaceDto): List<String> = coroutineScope {
-        place.photos.take(MAX_PHOTOS)
-            .map { photo -> async { suspendRunCatching { placesApi.photoUri(photo.name) }.getOrNull() } }
-            .awaitAll()
-            .filterNotNull()
-    }
+                proximity != null -> TransitHint(
+                    text = stationText.orEmpty(),
+                    stationText = stationText,
+                    totalMinutes = proximity.walkMinutes,
+                    transfers = 0,
+                    lines = proximity.station.lines.toList(),
+                    source = EstimateSource.OFFLINE_SKYTRAIN,
+                )
+                else -> null
+            }
+        }.getOrNull()
 
     private suspend fun enrichWithGeocoder(restaurant: RestaurantCardInfo): RestaurantCardInfo {
         val queries = listOfNotNull(
@@ -143,19 +102,7 @@ class RestaurantEnricherImpl(
         return restaurant
     }
 
-    private fun String.toPriceLevel(): Int? = when (this) {
-        "PRICE_LEVEL_FREE" -> 0
-        "PRICE_LEVEL_INEXPENSIVE" -> 1
-        "PRICE_LEVEL_MODERATE" -> 2
-        "PRICE_LEVEL_EXPENSIVE" -> 3
-        "PRICE_LEVEL_VERY_EXPENSIVE" -> 4
-        else -> null
-    }
-
     private companion object {
-        const val PLACES_TIMEOUT_MILLIS = 6_000L
         const val GEOCODER_TIMEOUT_MILLIS = 5_000L
-        const val MAX_PHOTOS = 5
-        const val MAX_REVIEWS = 3
     }
 }

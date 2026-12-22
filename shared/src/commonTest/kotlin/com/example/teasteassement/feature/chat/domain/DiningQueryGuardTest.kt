@@ -38,6 +38,17 @@ class DiningQueryGuardTest {
     }
 
     @Test
+    fun transitPhrasesAreStillDiningQuestions() {
+        // Milestone 1: transit wishes ("near a SkyTrain station", "no transfers") must reach the AI.
+        listOf(
+            "近 SkyTrain 有咩好食",
+            "唔好轉車嘅日本菜",
+            "唔使轉車，30 分鐘內搭到嘅火鍋",
+            "要近站嘅茶餐廳",
+        ).forEach { assertEquals(DiningQueryGuard.Result.Allowed, DiningQueryGuard.check(it), it) }
+    }
+
+    @Test
     fun codeIsBlocked() {
         listOf(
             "```kotlin\nval x = 1\n```",

@@ -1,5 +1,8 @@
 package com.example.teasteassement.feature.chat.domain.model
 
+import com.example.teasteassement.feature.transit.domain.model.EstimateSource
+import com.example.teasteassement.feature.transit.domain.model.TransitLine
+
 data class ChatMessage(
     val id: Long,
     val author: MessageAuthor,
@@ -60,6 +63,12 @@ data class RestaurantCardInfo(
     val openingCheckedAtMillis: Long? = null,
     /** "2.4 km · 開車約 6 分鐘", measured from where the user was when they asked. */
     val distanceText: String? = null,
+    // ---- Transit ----
+    val transit: TransitHint? = null,
+    /** Null = unknown / no constraints applied. */
+    val meetsTransitConstraints: Boolean? = null,
+    /** True once the detail screen fetched Places data (the 營業中 badge only shows then). */
+    val isPlaceDetailLoaded: Boolean = false,
 ) {
     val hasCoordinates: Boolean get() = latitude != null && longitude != null
 
@@ -75,9 +84,16 @@ data class PlaceReview(
     val relativeTime: String?,
 )
 
-data class GeoPoint(
-    val latitude: Double,
-    val longitude: Double,
+typealias GeoPoint = com.example.teasteassement.core.location.GeoPoint
+
+/** Offline transit summary for a restaurant card (see TransitTextFormatter for the wording). */
+data class TransitHint(
+    val text: String,
+    val stationText: String?,
+    val totalMinutes: Int,
+    val transfers: Int,
+    val lines: List<TransitLine>,
+    val source: EstimateSource,
 )
 
 /**

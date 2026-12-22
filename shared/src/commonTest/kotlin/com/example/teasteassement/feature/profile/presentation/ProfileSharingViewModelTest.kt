@@ -60,6 +60,8 @@ class ProfileSharingViewModelTest {
             parseSharedProfile = ParseSharedTasteProfileUseCase(),
             buildMyTasteCard = BuildMyTasteCardUseCase(),
             deepLinkHandler = deepLinks,
+            areas = NoAreas,
+            locationProvider = NoLocation,
         )
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
         return viewModel
@@ -135,4 +137,18 @@ class ProfileSharingViewModelTest {
         advanceUntilIdle()
         assertTrue(viewModel.uiState.value.friends.isEmpty())
     }
+}
+
+/** Sharing tests don't touch the home area: these stand-ins just satisfy the constructor. */
+private object NoAreas : com.example.teasteassement.feature.transit.domain.repository.MetroAreaDirectory {
+    private val area = com.example.teasteassement.feature.transit.domain.model.MetroArea(
+        "test", "Test", com.example.teasteassement.core.location.GeoPoint(49.0, -123.0),
+    )
+    override val all = listOf(area)
+    override fun byId(id: String) = all.firstOrNull { it.id == id }
+    override fun nearest(point: com.example.teasteassement.core.location.GeoPoint) = area
+}
+
+private object NoLocation : com.example.teasteassement.feature.chat.domain.repository.LocationProvider {
+    override suspend fun getCurrentLocation(): com.example.teasteassement.core.location.GeoPoint? = null
 }

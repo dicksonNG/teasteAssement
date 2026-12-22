@@ -43,6 +43,42 @@ fun DistancePill(text: String, modifier: Modifier = Modifier) {
     )
 }
 
+/** 「SkyTrain 約 25 分鐘，唔使轉車」 pill. */
+@Composable
+fun TransitPill(text: String, modifier: Modifier = Modifier) {
+    Pill(
+        icon = AppIcons.Train,
+        text = text,
+        container = MaterialTheme.colorScheme.secondaryContainer,
+        content = MaterialTheme.colorScheme.onSecondaryContainer,
+        modifier = modifier,
+    )
+}
+
+/** 「近 Metrotown 站 · 行 6 分鐘」 pill. */
+@Composable
+fun StationPill(text: String, modifier: Modifier = Modifier) {
+    Pill(
+        icon = AppIcons.DirectionsTransit,
+        text = text,
+        container = MaterialTheme.colorScheme.surfaceVariant,
+        content = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = modifier,
+    )
+}
+
+/** Subtle 「要轉車」 / 「離站較遠」 badge for a transit constraint the place doesn't meet. */
+@Composable
+fun ConstraintNotePill(text: String, modifier: Modifier = Modifier) {
+    Pill(
+        icon = AppIcons.Info,
+        text = text,
+        container = MaterialTheme.colorScheme.tertiaryContainer,
+        content = MaterialTheme.colorScheme.onTertiaryContainer,
+        modifier = modifier,
+    )
+}
+
 @Composable
 private fun Pill(icon: ImageVector, text: String, container: Color, content: Color, modifier: Modifier) {
     Surface(color = container, contentColor = content, shape = RoundedCornerShape(50), modifier = modifier) {

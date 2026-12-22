@@ -4,7 +4,10 @@ import com.example.teasteassement.BuildKonfig
 import com.example.teasteassement.core.config.AppConfig
 import com.example.teasteassement.core.database.AppDatabase
 import com.example.teasteassement.core.di.AppDispatcher
+import com.example.teasteassement.feature.chat.data.enrichment.PlaceDetailEnricher
 import com.example.teasteassement.feature.chat.data.enrichment.RestaurantEnricherImpl
+import com.example.teasteassement.feature.chat.domain.usecase.EnrichRestaurantDetailUseCase
+import com.example.teasteassement.feature.transit.di.OfflineTransitPlanner
 import com.example.teasteassement.feature.chat.data.geocoding.FallbackAddressVerifier
 import com.example.teasteassement.feature.chat.data.geocoding.NominatimAddressVerifier
 import com.example.teasteassement.feature.chat.domain.repository.AddressVerifier
@@ -51,6 +54,12 @@ val chatModule = module {
                     platform
                 }
             },
+            offlinePlanner = get(OfflineTransitPlanner),
+            ioDispatcher = get(named(AppDispatcher.IO)),
+        )
+    }
+    single {
+        PlaceDetailEnricher(
             placesApi = get(),
             ioDispatcher = get(named(AppDispatcher.IO)),
             clock = get(),
@@ -62,6 +71,8 @@ val chatModule = module {
             dao = get(),
             geminiApi = get(),
             restaurantEnricher = get(),
+            placeDetailEnricher = get(),
+            transitPlanner = get(OfflineTransitPlanner),
             json = get(),
             clock = get(),
             ioDispatcher = get(named(AppDispatcher.IO)),
@@ -73,8 +84,9 @@ val chatModule = module {
     factoryOf(::SendMessageUseCase)
     factoryOf(::ClearChatHistoryUseCase)
     factoryOf(::GetRestaurantDetailUseCase)
+    factoryOf(::EnrichRestaurantDetailUseCase)
     viewModelOf(::ChatViewModel)
     viewModel { (messageId: Long, index: Int) ->
-        RestaurantDetailViewModel(messageId = messageId, index = index, getRestaurantDetail = get())
+        RestaurantDetailViewModel(messageId = messageId, index = index, getRestaurantDetail = get(), enrichRestaurantDetail = get())
     }
 }

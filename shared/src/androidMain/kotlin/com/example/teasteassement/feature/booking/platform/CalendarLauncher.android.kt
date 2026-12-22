@@ -4,17 +4,15 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.provider.CalendarContract
-import com.example.teasteassement.feature.booking.domain.model.BookingRecord
 import com.example.teasteassement.feature.booking.domain.model.CalendarError
 import com.example.teasteassement.feature.booking.domain.model.CalendarEventDetails
 import com.example.teasteassement.feature.booking.domain.repository.BookingCalendar
-import kotlinx.datetime.TimeZone
-import kotlin.time.Clock
 
 actual class CalendarLauncher(private val context: Context) : BookingCalendar {
 
-    actual override suspend fun addRestaurantBookingToCalendar(record: BookingRecord): Result<Unit> {
-        val details = CalendarEventDetails.from(record, Clock.System.now(), TimeZone.currentSystemDefault())
+    actual override suspend fun addEvent(details: CalendarEventDetails): Result<Unit> {
+        // ACTION_INSERT has no documented reminder extra, so Android uses the user's default reminder
+        // (details.alarmMinutesBefore is honoured on iOS only). Description is passed through unchanged.
         val intent = Intent(Intent.ACTION_INSERT)
             .setData(CalendarContract.Events.CONTENT_URI)
             .putExtra(CalendarContract.Events.TITLE, details.title)
